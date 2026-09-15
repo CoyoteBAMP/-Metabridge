@@ -1,27 +1,26 @@
 {% extends "layouts/app.html" %}
+{% import "macros/platform.html" as pf %}
 {% block title %}{{ conversation.contact_name or conversation.contact_id }}{% endblock %}
 
 {% block content %}
 <div class="flex h-[calc(100vh-0px)] lg:h-screen">
 
-    <aside class="hidden lg:flex flex-col w-72 border-r border-gray-200 bg-white">
-        <div class="px-4 py-4 border-b border-gray-100">
-            <h2 class="font-semibold text-gray-900 text-sm">Conversaciones</h2>
+    <aside class="hidden lg:flex flex-col w-72 border-r border-slate-200 bg-white">
+        <div class="px-4 py-4 border-b border-slate-100">
+            <h2 class="font-semibold text-slate-900 text-sm tracking-tight">Conversaciones</h2>
         </div>
-        <div class="flex-1 overflow-y-auto scrollbar-thin divide-y divide-gray-100">
+        <div class="flex-1 overflow-y-auto scrollbar-thin divide-y divide-slate-100">
             {% for conv in conversations %}
             <a href="/inbox/{{ conv.id }}"
-               class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors
-                      {{ 'bg-indigo-50 border-l-2 border-indigo-500' if conv.id == conversation.id else '' }}">
-                <div class="w-9 h-9 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-semibold text-xs shrink-0">
-                    {{ (conv.contact_name or conv.contact_id)[0].upper() }}
-                </div>
+               class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors
+                      {{ 'bg-indigo-50/60 border-l-2 border-indigo-500' if conv.id == conversation.id else 'border-l-2 border-transparent' }}">
+                {{ pf.contact_avatar(conv.contact_name or conv.contact_id, conv.connected_account.platform, 'w-9 h-9', 'text-xs', 'w-3.5 h-3.5', 'w-2 h-2') }}
                 <div class="flex-1 min-w-0">
-                    <p class="text-xs font-semibold text-gray-900 truncate">
+                    <p class="text-xs font-semibold text-slate-900 truncate">
                         {{ conv.contact_name or conv.contact_id }}
                     </p>
-                    <p class="text-xs text-gray-400 truncate">
-                        {{ conv.connected_account.platform | capitalize }}
+                    <p class="text-xs text-slate-400 truncate">
+                        {{ pf.platform_label(conv.connected_account.platform) }}
                         {% if conv.last_message_at %} · {{ conv.last_message_at | humanize }}{% endif %}
                     </p>
                 </div>
@@ -30,64 +29,173 @@
         </div>
     </aside>
 
-    <div class="flex-1 flex flex-col bg-gray-50 min-w-0">
+    <div class="flex-1 flex flex-col chat-bg min-w-0">
 
-        <div class="flex items-center gap-4 bg-white border-b border-gray-200 px-6 py-4 shrink-0">
-            <a href="/inbox" class="text-gray-400 hover:text-gray-600 lg:hidden">
+        <div class="flex items-center gap-4 bg-white/90 backdrop-blur border-b border-slate-200 px-6 py-3.5 shrink-0 shadow-sm z-10">
+            <a href="/inbox" class="text-slate-400 hover:text-slate-600 lg:hidden">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
                 </svg>
             </a>
-            <div class="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-semibold">
-                {{ (conversation.contact_name or conversation.contact_id)[0].upper() }}
-            </div>
-            <div>
-                <p class="font-semibold text-gray-900">{{ conversation.contact_name or conversation.contact_id }}</p>
-                <p class="text-xs text-gray-400">
-                    {{ conversation.connected_account.platform | capitalize }} · {{ conversation.contact_id }}
+            {{ pf.contact_avatar(conversation.contact_name or conversation.contact_id, conversation.connected_account.platform, 'w-10 h-10', 'text-sm') }}
+            <div class="min-w-0 flex-1">
+                <p class="font-semibold text-slate-900 truncate">{{ conversation.contact_name or conversation.contact_id }}</p>
+                <p class="text-xs text-slate-400 flex items-center gap-1 truncate">
+                    {{ pf.platform_label(conversation.connected_account.platform) }} · {{ conversation.contact_id }}
                 </p>
+                {% if conversation.contact and conversation.contact.tag_list %}
+                <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                    {% for t in conversation.contact.tag_list %}
+                    <span class="badge bg-indigo-50 text-indigo-700 ring-indigo-600/10 px-2 py-0.5">{{ t }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
+            {% if conversation.crm_contact_id %}
+            <a href="/contacts/{{ conversation.crm_contact_id }}" class="link-muted shrink-0">Ver ficha CRM →</a>
+            {% endif %}
         </div>
 
-        <div class="flex-1 overflow-y-auto px-6 py-4 space-y-3 scrollbar-thin" id="messages-container">
+        <div class="flex-1 overflow-y-auto px-4 sm:px-8 py-5 space-y-1 scrollbar-thin" id="messages-container">
             {% if not messages %}
-            <div class="text-center py-12 text-gray-400 text-sm">
-                Aún no hay mensajes en esta conversación.
+            <div class="h-full flex flex-col items-center justify-center text-center text-slate-400 text-sm gap-2">
+                <svg class="w-12 h-12 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+                </svg>
+                <p>Aún no hay mensajes en esta conversación.</p>
             </div>
             {% endif %}
             {% for msg in messages %}
             {% set is_out = msg.direction == 'outbound' %}
-            <div class="flex {{ 'justify-end' if is_out else 'justify-start' }}" data-msg="{{ msg.id }}">
-                <div class="max-w-xs lg:max-w-md">
-                    <div class="px-4 py-2.5 rounded-2xl text-sm
-                        {{ 'bg-indigo-600 text-white rounded-br-sm' if is_out else 'bg-white text-gray-900 border border-gray-200 rounded-bl-sm' }}">
+            {% set grouped = loop.previtem and loop.previtem.direction == msg.direction %}
+            {% set new_day = msg.sent_at and (not loop.previtem or not loop.previtem.sent_at or msg.sent_at.date() != loop.previtem.sent_at.date()) %}
+            {% if new_day %}
+            <div class="flex justify-center py-3">
+                <span class="text-[11px] font-medium text-slate-500 bg-white/80 border border-slate-200 rounded-full px-3 py-1 shadow-sm">
+                    {{ msg.sent_at | day_label }}
+                </span>
+            </div>
+            {% endif %}
+            <div class="flex {{ 'justify-end' if is_out else 'justify-start' }} {{ 'mt-0.5' if grouped and not new_day else 'mt-3' }}" data-msg="{{ msg.id }}">
+                <div class="max-w-[85%] sm:max-w-md">
+                    <div class="px-4 py-2.5 text-sm shadow-sm
+                        {{ 'bg-slate-900 text-white rounded-2xl' if is_out else 'bg-white text-slate-800 border border-slate-100 rounded-2xl' }}
+                        {{ 'rounded-br-md' if is_out else 'rounded-bl-md' }}">
+                        {% if msg.reply_to_message %}
+                        {% set rt = msg.reply_to_message %}
+                        <div class="mb-1.5 pl-2 py-0.5 border-l-2 truncate {{ 'border-white/40 text-white/70' if is_out else 'border-slate-300 text-slate-500' }}">
+                            {% if rt.type == 'text' %}{{ rt.content.get('text', '') }}
+                            {% elif rt.type == 'image' %}📷 Imagen{% if rt.content.get('caption') %}: {{ rt.content.get('caption') }}{% endif %}
+                            {% elif rt.type == 'video' %}🎥 Video{% if rt.content.get('caption') %}: {{ rt.content.get('caption') }}{% endif %}
+                            {% elif rt.type == 'audio' %}🎵 Audio
+                            {% else %}📎 {{ rt.type | capitalize }}
+                            {% endif %}
+                        </div>
+                        {% endif %}
                         {% if msg.type == 'text' %}
-                            {{ msg.content.get('text', '') }}
+                            <span class="whitespace-pre-wrap break-words">{{ msg.content.get('text', '') }}</span>
                         {% elif msg.type == 'image' %}
-                            <span class="italic text-xs opacity-75">[Imagen]</span>
+                            <img src="/inbox/media/{{ msg.id }}" loading="lazy" class="rounded-lg max-w-full max-h-64 object-contain">
+                            {% if msg.content.get('caption') %}<p class="mt-1 whitespace-pre-wrap break-words">{{ msg.content.get('caption') }}</p>{% endif %}
+                        {% elif msg.type == 'video' %}
+                            <video controls class="rounded-lg max-w-full max-h-64" src="/inbox/media/{{ msg.id }}"></video>
+                            {% if msg.content.get('caption') %}<p class="mt-1 whitespace-pre-wrap break-words">{{ msg.content.get('caption') }}</p>{% endif %}
                         {% elif msg.type == 'audio' %}
-                            <span class="italic text-xs opacity-75">[Audio]</span>
+                            <audio controls class="max-w-full" src="/inbox/media/{{ msg.id }}"></audio>
                         {% else %}
-                            <span class="italic text-xs opacity-75">[{{ msg.type | capitalize }}]</span>
+                            <span class="italic text-xs {{ 'opacity-80' if is_out else 'opacity-60' }}">📎 {{ msg.type | capitalize }}</span>
                         {% endif %}
                     </div>
-                    <p class="text-xs text-gray-400 mt-1 {{ 'text-right' if is_out else 'text-left' }}">
-                        {{ msg.sent_at.strftime('%H:%M') if msg.sent_at else '' }}
+                    <p class="text-[11px] text-slate-400 mt-1 px-1 flex items-center gap-2 {{ 'justify-end' if is_out else 'justify-start' }}">
+                        {% if not is_out %}
+                        <button type="button" onclick="setReplyTo({{ msg.id }}, {{ msg.type | tojson | forceescape }}, JSON.parse(this.dataset.rc))"
+                                data-rc="{{ msg.content | tojson | forceescape }}"
+                                class="hover:text-indigo-600 transition-colors">Responder</button>
+                        {% endif %}
+                        <span>{{ msg.sent_at.strftime('%H:%M') if msg.sent_at else '' }}
+                        {% if is_out %}<span data-status>{{ {'sent': '· enviado', 'delivered': '· entregado', 'read': '· leído', 'failed': '· falló'}.get(msg.status, '') }}</span>{% endif %}</span>
+                        {% if is_out %}
+                        <button type="button" onclick="setReplyTo({{ msg.id }}, {{ msg.type | tojson | forceescape }}, JSON.parse(this.dataset.rc))"
+                                data-rc="{{ msg.content | tojson | forceescape }}"
+                                class="hover:text-indigo-600 transition-colors">Responder</button>
+                        {% endif %}
                     </p>
+                    {% if msg.status == 'failed' and msg.raw_payload and msg.raw_payload.get('error') %}
+                    <p class="text-xs text-red-500 mt-0.5 px-1 {{ 'text-right' if is_out else 'text-left' }}">
+                        {{ msg.raw_payload['error'].get('message', 'Error desconocido al enviar.') }}
+                    </p>
+                    {% endif %}
                 </div>
             </div>
             {% endfor %}
         </div>
 
-        <div class="bg-white border-t border-gray-200 px-4 py-3 shrink-0"
-             x-data="{ showTemplates: false, setText(body) { $refs.msgInput.value = body; this.showTemplates = false; $refs.msgInput.focus(); } }">
+        <div class="bg-white border-t border-slate-200 px-4 py-3 shrink-0"
+             x-data="{
+                showTemplates: false,
+                mediaName: '',
+                recording: false,
+                recordSeconds: 0,
+                _stream: null,
+                _recorder: null,
+                _chunks: [],
+                _timer: null,
+                setText(body) { $refs.msgInput.value = body; this.showTemplates = false; $refs.msgInput.focus(); },
+                clearMedia() { $refs.mediaInput.value = ''; this.mediaName = ''; },
+                formatTime(s) { const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); },
+                async startRecording() {
+                    if (!navigator.mediaDevices || !window.MediaRecorder) {
+                        alert('Tu navegador no soporta grabar audio.');
+                        return;
+                    }
+                    try {
+                        this._stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    } catch (e) {
+                        alert('No se pudo acceder al micrófono: ' + e.message);
+                        return;
+                    }
+                    this._chunks = [];
+                    this._recorder = new MediaRecorder(this._stream);
+                    this._recorder.ondataavailable = (e) => { if (e.data.size > 0) this._chunks.push(e.data); };
+                    this._recorder.onstop = () => {
+                        const blob = new Blob(this._chunks, { type: this._recorder.mimeType || 'audio/webm' });
+                        const ext = (blob.type.split('/')[1] || 'webm').split(';')[0];
+                        const file = new File([blob], `nota-de-voz-${Date.now()}.${ext}`, { type: blob.type });
+                        const dt = new DataTransfer();
+                        dt.items.add(file);
+                        $refs.mediaInput.files = dt.files;
+                        this.mediaName = file.name;
+                        this._stream.getTracks().forEach(t => t.stop());
+                        this._stream = null;
+                    };
+                    this._recorder.start();
+                    this.recording = true;
+                    this.recordSeconds = 0;
+                    this._timer = setInterval(() => { this.recordSeconds++; }, 1000);
+                },
+                stopRecording() {
+                    if (this._recorder && this.recording) this._recorder.stop();
+                    this.recording = false;
+                    clearInterval(this._timer);
+                },
+                cancelRecording() {
+                    if (this._recorder && this.recording) {
+                        this._recorder.onstop = null;
+                        this._recorder.stop();
+                    }
+                    if (this._stream) this._stream.getTracks().forEach(t => t.stop());
+                    this.recording = false;
+                    clearInterval(this._timer);
+                    this.recordSeconds = 0;
+                },
+             }">
 
             {% if templates %}
             <div x-show="showTemplates" x-cloak
-                 class="mb-3 bg-white border border-gray-200 rounded-xl shadow-lg max-h-52 overflow-y-auto scrollbar-thin">
-                <div class="px-3 py-2 border-b border-gray-100 flex items-center justify-between">
-                    <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Plantillas</span>
-                    <button @click="showTemplates = false" class="text-gray-400 hover:text-gray-600">
+                 class="mb-3 bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto scrollbar-thin">
+                <div class="px-3 py-2 border-b border-slate-100 flex items-center justify-between">
+                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Plantillas</span>
+                    <button @click="showTemplates = false" class="text-slate-400 hover:text-slate-600">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                         </svg>
@@ -95,10 +203,10 @@
                 </div>
                 {% for tpl in templates %}
                 <button type="button"
-                        @click="setText({{ tpl.body | tojson }})"
-                        class="w-full text-left px-4 py-3 hover:bg-indigo-50 transition-colors border-b border-gray-50 last:border-0">
+                        @click="setText({{ tpl.body | tojson | forceescape }})"
+                        class="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
                     <p class="text-xs font-semibold text-indigo-700">{{ tpl.name }}</p>
-                    <p class="text-xs text-gray-500 mt-0.5 truncate">{{ tpl.body }}</p>
+                    <p class="text-xs text-slate-500 mt-0.5 truncate">{{ tpl.body }}</p>
                 </button>
                 {% endfor %}
             </div>
@@ -108,51 +216,208 @@
             <p class="text-xs text-red-500 mb-2">{{ errors.get('text', '') }}</p>
             {% endif %}
 
+            <template x-if="mediaName">
+                <div class="mb-2 flex items-center gap-2 text-xs text-slate-600 bg-slate-100 rounded-lg px-3 py-1.5 w-fit">
+                    <span x-text="mediaName"></span>
+                    <button type="button" @click="clearMedia()" class="text-slate-400 hover:text-slate-700">✕</button>
+                </div>
+            </template>
+
+            <div id="reply-preview" class="hidden mb-2 flex items-center gap-2 text-xs text-slate-600 bg-slate-100 rounded-lg pl-3 pr-2 py-1.5">
+                <span class="text-indigo-600 shrink-0">↩ Respondiendo a</span>
+                <span id="reply-preview-text" class="truncate flex-1"></span>
+                <button type="button" onclick="clearReply()" class="text-slate-400 hover:text-slate-700 shrink-0">✕</button>
+            </div>
+
             <form method="POST" action="/inbox/{{ conversation.id }}/send"
+                  enctype="multipart/form-data"
+                  onsubmit="return this.text.value.trim().length > 0 || this.media.files.length > 0;"
                   class="flex items-end gap-2">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="reply_to_message_id" id="reply-to-input" value="">
                 {% if templates %}
                 <button type="button" @click="showTemplates = !showTemplates"
                         title="Usar plantilla"
-                        class="shrink-0 text-gray-400 hover:text-indigo-600 transition-colors p-2 rounded-lg hover:bg-indigo-50">
+                        class="shrink-0 text-slate-400 hover:text-indigo-600 transition-colors p-2.5 rounded-lg hover:bg-slate-100">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
                 </button>
                 {% endif %}
+                <input type="file" name="media" x-ref="mediaInput" accept="image/*,video/*,audio/*" class="hidden"
+                       @change="mediaName = $event.target.files[0] ? $event.target.files[0].name : ''">
+
+                <template x-if="!recording">
+                <button type="button" @click="$refs.mediaInput.click()"
+                        title="Adjuntar imagen, video o audio"
+                        class="shrink-0 text-slate-400 hover:text-indigo-600 transition-colors p-2.5 rounded-lg hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+                    </svg>
+                </button>
+                </template>
+
+                <template x-if="!recording">
+                <button type="button" @click="startRecording()"
+                        title="Grabar audio"
+                        class="shrink-0 text-slate-400 hover:text-indigo-600 transition-colors p-2.5 rounded-lg hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/>
+                    </svg>
+                </button>
+                </template>
+
+                <template x-if="!recording">
                 <textarea name="text" x-ref="msgInput" rows="1" placeholder="Escribe tu mensaje... (Enter para enviar)"
-                          class="flex-1 resize-none px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                          class="flex-1 resize-none px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-4 focus:ring-slate-900/[0.06] focus:border-slate-400 transition-shadow"
                           onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();this.form.submit();}"></textarea>
+                </template>
+
+                <template x-if="recording">
+                <div class="flex-1 flex items-center gap-2 px-4 py-2.5 bg-red-50 border border-red-200 rounded-xl text-sm text-red-600">
+                    <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+                    <span>Grabando… <span x-text="formatTime(recordSeconds)"></span></span>
+                </div>
+                </template>
+
+                <template x-if="recording">
+                <button type="button" @click="cancelRecording()"
+                        title="Cancelar grabación"
+                        class="shrink-0 text-slate-400 hover:text-red-600 transition-colors p-2.5 rounded-lg hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+                </template>
+
+                <template x-if="recording">
+                <button type="button" @click="stopRecording()"
+                        title="Detener grabación"
+                        class="shrink-0 bg-red-600 hover:bg-red-700 text-white rounded-xl px-4 py-2.5 transition-colors shadow-sm">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                </button>
+                </template>
+
+                <template x-if="!recording">
                 <button type="submit"
-                        class="shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl px-4 py-2.5 transition-colors">
+                        class="shrink-0 bg-slate-900 hover:bg-slate-800 text-white rounded-xl px-4 py-2.5 transition-colors shadow-sm">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
                     </svg>
                 </button>
+                </template>
             </form>
         </div>
     </div>
 </div>
 
+<style>
+    .chat-bg {
+        background-color: #f8fafc;
+        background-image: radial-gradient(circle at 1px 1px, rgba(15, 23, 42, 0.06) 1px, transparent 0);
+        background-size: 22px 22px;
+    }
+</style>
+
 <script>
+    const CONVERSATION_ID = {{ conversation.id }};
     const container = document.getElementById('messages-container');
     if (container) container.scrollTop = container.scrollHeight;
 
-    let lastCount = {{ messages | length }};
-    setInterval(() => {
-        fetch(window.location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-            .then(r => r.text())
-            .then(html => {
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(html, 'text/html');
-                const newContainer = doc.getElementById('messages-container');
-                const newCount = newContainer?.querySelectorAll('[data-msg]').length || 0;
-                if (newCount > lastCount) {
-                    lastCount = newCount;
-                    container.innerHTML = newContainer.innerHTML;
-                    container.scrollTop = container.scrollHeight;
-                }
-            }).catch(() => {});
-    }, 8000);
+    const STATUS_LABEL = { sent: '· enviado', delivered: '· entregado', read: '· leído', failed: '· falló' };
+
+    function escapeHtml(s) {
+        return (s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function replySnippet(type, content) {
+        content = content || {};
+        if (type === 'text') return content.text || '';
+        if (type === 'image') return '📷 Imagen' + (content.caption ? ': ' + content.caption : '');
+        if (type === 'video') return '🎥 Video' + (content.caption ? ': ' + content.caption : '');
+        if (type === 'audio') return '🎵 Audio';
+        return '📎 ' + (type ? type.charAt(0).toUpperCase() + type.slice(1) : 'Adjunto');
+    }
+
+    function setReplyTo(id, type, content) {
+        document.getElementById('reply-to-input').value = id;
+        document.getElementById('reply-preview-text').textContent = replySnippet(type, content);
+        document.getElementById('reply-preview').classList.remove('hidden');
+        const textarea = document.querySelector('textarea[name="text"]');
+        if (textarea) textarea.focus();
+    }
+
+    function clearReply() {
+        document.getElementById('reply-to-input').value = '';
+        document.getElementById('reply-preview').classList.add('hidden');
+    }
+
+    function lastBubbleDirection() {
+        if (!container) return null;
+        const rows = container.querySelectorAll('[data-msg]');
+        if (!rows.length) return null;
+        const last = rows[rows.length - 1];
+        return last.classList.contains('justify-end') ? 'outbound' : 'inbound';
+    }
+
+    function bubbleHtml(data) {
+        const isOut = data.direction === 'outbound';
+        const grouped = lastBubbleDirection() === data.direction;
+        let body;
+        const caption = data.content && data.content.caption
+            ? `<p class="mt-1 whitespace-pre-wrap break-words">${escapeHtml(data.content.caption)}</p>` : '';
+        if (data.type === 'text') {
+            body = `<span class="whitespace-pre-wrap break-words">${escapeHtml(data.content && data.content.text)}</span>`;
+        } else if (data.type === 'image') {
+            body = `<img src="/inbox/media/${data.id}" loading="lazy" class="rounded-lg max-w-full max-h-64 object-contain">${caption}`;
+        } else if (data.type === 'video') {
+            body = `<video controls class="rounded-lg max-w-full max-h-64" src="/inbox/media/${data.id}"></video>${caption}`;
+        } else if (data.type === 'audio') {
+            body = `<audio controls class="max-w-full" src="/inbox/media/${data.id}"></audio>`;
+        } else {
+            const label = `📎 ${data.type.charAt(0).toUpperCase() + data.type.slice(1)}`;
+            body = `<span class="italic text-xs ${isOut ? 'opacity-80' : 'opacity-60'}">${label}</span>`;
+        }
+        const time = data.sent_at ? new Date(data.sent_at).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) : '';
+        const statusHtml = isOut ? `<span data-status>${STATUS_LABEL[data.status] || ''}</span>` : '';
+        const errorHtml = (data.status === 'failed' && data.error)
+            ? `<p class="text-xs text-red-500 mt-0.5 px-1 ${isOut ? 'text-right' : 'text-left'}">${escapeHtml(data.error)}</p>`
+            : '';
+        const bubbleClasses = isOut
+            ? 'bg-slate-900 text-white rounded-2xl rounded-br-md'
+            : 'bg-white text-slate-800 border border-slate-100 rounded-2xl rounded-bl-md';
+        const quoteHtml = data.reply_to
+            ? `<div class="mb-1.5 pl-2 py-0.5 border-l-2 truncate ${isOut ? 'border-white/40 text-white/70' : 'border-slate-300 text-slate-500'}">${escapeHtml(replySnippet(data.reply_to.type, data.reply_to.content))}</div>`
+            : '';
+        const rcAttr = escapeHtml(JSON.stringify(data.content || {}));
+        const replyBtn = `<button type="button" onclick='setReplyTo(${data.id}, ${JSON.stringify(data.type)}, JSON.parse(this.dataset.rc))' data-rc="${rcAttr}" class="hover:text-indigo-600 transition-colors">Responder</button>`;
+        return `
+            <div class="flex ${isOut ? 'justify-end' : 'justify-start'} ${grouped ? 'mt-0.5' : 'mt-3'}" data-msg="${data.id}">
+                <div class="max-w-[85%] sm:max-w-md">
+                    <div class="px-4 py-2.5 text-sm shadow-sm ${bubbleClasses}">
+                        ${quoteHtml}${body}
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1 px-1 flex items-center gap-2 ${isOut ? 'justify-end' : 'justify-start'}">
+                        ${!isOut ? replyBtn : ''}
+                        <span>${time} ${statusHtml}</span>
+                        ${isOut ? replyBtn : ''}
+                    </p>
+                    ${errorHtml}
+                </div>
+            </div>`;
+    }
+
+    window.onMetabridgeMessage = function (data) {
+        if (data.conversation_id !== CONVERSATION_ID) return;
+        if (!container || container.querySelector(`[data-msg="${data.id}"]`)) return;
+        container.insertAdjacentHTML('beforeend', bubbleHtml(data));
+        container.scrollTop = container.scrollHeight;
+    };
+
+    window.onMetabridgeStatus = function (data) {
+        if (data.conversation_id !== CONVERSATION_ID) return;
+        const el = document.querySelector(`[data-msg="${data.message_id}"] [data-status]`);
+        if (el) el.textContent = STATUS_LABEL[data.status] || '';
+    };
 </script>
 {% endblock %}

@@ -1,0 +1,97 @@
+{% extends "layouts/app.html" %}
+{% block title %}Contactos{% endblock %}
+
+{% set stage_labels = {'lead': 'Lead', 'contacted': 'Contactado', 'negotiating': 'Negociando', 'won': 'Ganado', 'lost': 'Perdido'} %}
+{% set stage_classes = {
+    'lead': 'bg-slate-100 text-slate-600 ring-slate-500/10',
+    'contacted': 'bg-blue-50 text-blue-700 ring-blue-600/10',
+    'negotiating': 'bg-amber-50 text-amber-700 ring-amber-600/10',
+    'won': 'bg-emerald-50 text-emerald-700 ring-emerald-600/10',
+    'lost': 'bg-red-50 text-red-700 ring-red-600/10',
+} %}
+
+{% block content %}
+<div class="p-6 lg:p-8 max-w-4xl mx-auto" x-data="{ showForm: false }">
+
+    <div class="flex items-center justify-between mb-6 gap-4">
+        <div>
+            <h1 class="page-title">Contactos</h1>
+            <p class="page-sub">La ficha CRM de cada cliente: etiquetas, notas y en qué etapa va, sin importar por qué canal escribió.</p>
+        </div>
+        <button @click="showForm = !showForm" class="btn-primary shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            Contacto nuevo
+        </button>
+    </div>
+
+    <div x-show="showForm" x-cloak class="card p-6 mb-6">
+        <h2 class="section-title mb-4">Nuevo contacto</h2>
+        <form method="POST" action="/contacts" class="grid sm:grid-cols-3 gap-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div>
+                <label class="field-label">Nombre</label>
+                <input type="text" name="name" class="field-input">
+            </div>
+            <div>
+                <label class="field-label">Teléfono</label>
+                <input type="text" name="phone" class="field-input">
+            </div>
+            <div>
+                <label class="field-label">Email</label>
+                <input type="email" name="email" class="field-input">
+            </div>
+            <div class="sm:col-span-3 flex gap-2">
+                <button type="submit" class="btn-primary">Crear contacto</button>
+                <button type="button" @click="showForm = false" class="btn-secondary">Cancelar</button>
+            </div>
+        </form>
+    </div>
+
+    <form method="GET" action="/contacts" class="card p-4 mb-6 flex flex-wrap items-end gap-3">
+        <div class="flex-1 min-w-[180px]">
+            <label class="field-label">Buscar</label>
+            <input type="text" name="q" value="{{ q }}" placeholder="Nombre, teléfono o email" class="field-input">
+        </div>
+        <div class="min-w-[160px]">
+            <label class="field-label">Etapa</label>
+            <select name="stage" class="field-input">
+                <option value="">Todas</option>
+                {% for s in pipeline_stages %}
+                <option value="{{ s }}" {{ 'selected' if s == stage else '' }}>{{ stage_labels[s] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="min-w-[160px]">
+            <label class="field-label">Etiqueta</label>
+            <input type="text" name="tag" value="{{ tag }}" placeholder="Ej: vip" class="field-input">
+        </div>
+        <button type="submit" class="btn-secondary shrink-0">Filtrar</button>
+    </form>
+
+    {% if not contacts %}
+    <div class="card px-6 py-16 text-center">
+        <p class="text-slate-500">No hay contactos con esos filtros.</p>
+    </div>
+    {% else %}
+    <div class="space-y-3">
+        {% for contact in contacts %}
+        <a href="/contacts/{{ contact.id }}" class="card p-5 flex items-start justify-between gap-4 hover:border-slate-300 transition-colors">
+            <div class="flex-1 min-w-0">
+                <p class="font-medium text-slate-900">{{ contact.name or 'Sin nombre' }}</p>
+                <p class="text-sm text-slate-500 mt-0.5">
+                    {{ contact.phone or '' }}{% if contact.phone and contact.email %} · {% endif %}{{ contact.email or '' }}
+                </p>
+                <div class="flex items-center gap-2 mt-2 flex-wrap">
+                    <span class="badge {{ stage_classes[contact.pipeline_stage] }}">{{ stage_labels[contact.pipeline_stage] }}</span>
+                    {% for t in contact.tag_list %}
+                    <span class="badge bg-indigo-50 text-indigo-700 ring-indigo-600/10">{{ t }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            <span class="text-xs text-slate-400 shrink-0">{{ contact.conversations | length }} conversación(es)</span>
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

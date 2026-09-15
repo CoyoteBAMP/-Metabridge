@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 logger = logging.getLogger(__name__)
 
 
-def deliver_webhooks(message_id: int, user_id: int, db: Session):
+def deliver_webhooks(message_id: int, user_id: int, db: Session, event: str = "message.received"):
     from app.models.developer_webhook import DeveloperWebhook
     from app.models.webhook_delivery import WebhookDelivery
     from app.models.message import Message
@@ -24,8 +24,11 @@ def deliver_webhooks(message_id: int, user_id: int, db: Session):
     ).all()
 
     for webhook in webhooks:
+        if webhook.events and event not in webhook.events:
+            continue
+
         payload = {
-            "event": "message.received",
+            "event": event,
             "message": {
                 "id": message.id,
                 "direction": message.direction,

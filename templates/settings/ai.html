@@ -1,0 +1,64 @@
+{% extends "layouts/app.html" %}
+{% block title %}Asistente IA{% endblock %}
+
+{% block content %}
+<div class="p-6 lg:p-8 max-w-3xl mx-auto">
+
+    <div class="mb-6">
+        <h1 class="page-title">Asistente IA</h1>
+        <p class="page-sub">Cuando ningún flujo tiene una regla que aplique al mensaje del cliente, la IA puede responder por ti usando lo que le cuentes de tu negocio aquí abajo.</p>
+    </div>
+
+    {% if not has_api_key %}
+    <div class="mb-6 px-4 py-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-sm">
+        Falta configurar <code class="bg-amber-100 px-1 rounded">ANTHROPIC_API_KEY</code> en el servidor. La IA no responderá hasta que se agregue esa clave en <code class="bg-amber-100 px-1 rounded">.env</code> y se reinicie el servidor.
+    </div>
+    {% endif %}
+
+    <form method="POST" action="/settings/ai" class="space-y-6">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div class="card p-6">
+            <label class="flex items-center gap-3">
+                <input type="checkbox" name="enabled" {{ 'checked' if ai_settings.enabled else '' }}
+                       class="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20 w-4 h-4">
+                <span class="font-medium text-slate-900">Activar respuestas con IA</span>
+            </label>
+            <p class="text-xs text-slate-400 mt-2 ml-7">Los flujos con reglas siempre tienen prioridad; la IA solo responde cuando ninguna regla matchea.</p>
+        </div>
+
+        <div class="card p-6">
+            <h2 class="section-title mb-1">Contexto de tu negocio</h2>
+            <p class="text-xs text-slate-400 mb-3">Cuéntale a la IA a qué se dedica tu negocio, horarios, catálogo, políticas de devolución, tono que quieres que use, etc. Entre más detalle le des, mejores respuestas dará.</p>
+            <textarea name="business_context" rows="8" class="field-input"
+                      placeholder="Ej: Somos una tienda de ropa deportiva. Atendemos de lunes a sábado de 9am a 7pm. Hacemos envíos a todo el país en 2-4 días hábiles. No hacemos cambios de talla después de 15 días de la compra...">{{ ai_settings.business_context or '' }}</textarea>
+        </div>
+
+        <div class="card p-6 grid sm:grid-cols-3 gap-4">
+            <div>
+                <label class="field-label">Tono</label>
+                <select name="tone" class="field-input">
+                    <option value="">Sin preferencia</option>
+                    {% for t in tones %}
+                    <option value="{{ t }}" {{ 'selected' if t == ai_settings.tone else '' }}>{{ t | capitalize }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="field-label">Modelo</label>
+                <select name="model" class="field-input">
+                    {% for m in available_models %}
+                    <option value="{{ m }}" {{ 'selected' if m == ai_settings.model else '' }}>{{ m }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="field-label">Mensajes de historial</label>
+                <input type="number" name="max_history" min="1" max="30" value="{{ ai_settings.max_history or 10 }}" class="field-input">
+            </div>
+        </div>
+
+        <button type="submit" class="btn-primary">Guardar configuración</button>
+    </form>
+</div>
+{% endblock %}

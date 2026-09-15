@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi.templating import Jinja2Templates
 
 templates = Jinja2Templates(directory="templates")
@@ -32,5 +32,27 @@ def _format_number(n) -> str:
         return str(n)
 
 
+_MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+           "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
+
+def _day_label(dt) -> str:
+    if dt is None:
+        return ""
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    today = datetime.now(timezone.utc).date()
+    d = dt.date()
+    if d == today:
+        return "Hoy"
+    if d == today - timedelta(days=1):
+        return "Ayer"
+    label = f"{d.day} de {_MONTHS[d.month - 1]}"
+    if d.year != today.year:
+        label += f" de {d.year}"
+    return label
+
+
 templates.env.filters["humanize"] = _humanize_time
 templates.env.filters["format_number"] = _format_number
+templates.env.filters["day_label"] = _day_label

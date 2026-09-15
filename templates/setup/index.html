@@ -5,42 +5,42 @@
 <div class="p-6 lg:p-8 max-w-3xl mx-auto">
 
     <div class="mb-8">
-        <h1 class="text-2xl font-bold text-gray-900">Guía de configuración</h1>
-        <p class="text-gray-500 text-sm mt-1">Sigue estos pasos para recibir mensajes reales en tu inbox.</p>
+        <h1 class="page-title">Guía de configuración</h1>
+        <p class="page-sub">Sigue estos pasos para recibir mensajes reales en tu inbox.</p>
     </div>
 
-    <div class="bg-white rounded-xl border border-gray-200 p-6 mb-4">
+    <div class="card p-6 mb-4">
         <div class="flex items-start gap-4">
-            <div class="w-8 h-8 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center font-bold text-sm shrink-0">1</div>
+            <div class="w-8 h-8 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center font-bold text-sm shrink-0">1</div>
             <div class="flex-1">
-                <h2 class="font-semibold text-gray-900 mb-1">Exponer tu servidor local a internet</h2>
-                <p class="text-sm text-gray-600 mb-3">Meta necesita llegar a tu servidor para enviarte los mensajes. En local, usa <strong>ngrok</strong> para crear un túnel público.</p>
-                <div class="bg-gray-900 rounded-lg p-4 mb-3">
-                    <p class="text-xs text-gray-400 mb-2"># Instala ngrok desde ngrok.com, luego ejecuta:</p>
-                    <code class="text-green-400 text-sm font-mono">ngrok http 8000</code>
+                <h2 class="section-title mb-1">Exponer tu servidor local a internet</h2>
+                <p class="text-sm text-slate-600 mb-3">Meta necesita llegar a tu servidor para enviarte los mensajes. En local, usa <strong>ngrok</strong> para crear un túnel público.</p>
+                <div class="bg-slate-900 rounded-lg p-4 mb-3">
+                    <p class="text-xs text-slate-400 mb-2"># Instala ngrok desde ngrok.com, luego ejecuta:</p>
+                    <code class="text-emerald-400 text-sm font-mono">ngrok http 8000</code>
                 </div>
-                <p class="text-sm text-gray-600 mb-2">Ngrok te dará una URL pública temporal.</p>
+                <p class="text-sm text-slate-600 mb-2">Ngrok te dará una URL pública temporal.</p>
             </div>
         </div>
     </div>
 
-    <div class="bg-white rounded-xl border border-gray-200 p-6 mb-4">
+    <div class="card p-6 mb-4">
         <div class="flex items-start gap-4">
-            <div class="w-8 h-8 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center font-bold text-sm shrink-0">2</div>
+            <div class="w-8 h-8 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center font-bold text-sm shrink-0">2</div>
             <div class="flex-1">
-                <h2 class="font-semibold text-gray-900 mb-1">Configurar el webhook en Meta for Developers</h2>
-                <p class="text-sm text-gray-600 mb-4">Ve a <strong>developers.facebook.com</strong> → tu App → Messenger o WhatsApp → Configuración de webhooks.</p>
+                <h2 class="section-title mb-1">Configurar el webhook en Meta for Developers</h2>
+                <p class="text-sm text-slate-600 mb-4">Ve a <strong>developers.facebook.com</strong> → tu App → Messenger o WhatsApp → Configuración de webhooks.</p>
 
                 <div class="space-y-3">
                     <div>
-                        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">URL del Webhook</label>
-                        <div class="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5"
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">URL del Webhook</label>
+                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5"
                              x-data="{ copied: false }">
-                            <code class="flex-1 text-sm font-mono text-gray-800 break-all" id="webhook-url">
+                            <code class="flex-1 text-sm font-mono text-slate-800 break-all" id="webhook-url">
                                 TU_URL_NGROK/api/webhook/meta
                             </code>
                             <button @click="navigator.clipboard.writeText(document.getElementById('webhook-url').innerText.trim()); copied = true; setTimeout(() => copied = false, 2000)"
-                                    class="text-xs text-indigo-600 shrink-0">
+                                    class="text-xs text-indigo-600 hover:text-indigo-700 font-medium shrink-0">
                                 <span x-show="!copied">Copiar</span>
                                 <span x-show="copied" x-cloak class="text-emerald-600">✓</span>
                             </button>
@@ -48,12 +48,12 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Verify Token</label>
-                        <div class="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5"
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Verify Token</label>
+                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5"
                              x-data="{ copied: false }">
-                            <code class="flex-1 text-sm font-mono text-gray-800">{{ meta_verify_token }}</code>
+                            <code class="flex-1 text-sm font-mono text-slate-800">{{ meta_verify_token }}</code>
                             <button @click="navigator.clipboard.writeText('{{ meta_verify_token }}'); copied = true; setTimeout(() => copied = false, 2000)"
-                                    class="text-xs text-indigo-600 shrink-0">
+                                    class="text-xs text-indigo-600 hover:text-indigo-700 font-medium shrink-0">
                                 <span x-show="!copied">Copiar</span>
                                 <span x-show="copied" x-cloak class="text-emerald-600">✓</span>
                             </button>
@@ -61,46 +61,104 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Eventos a suscribir</label>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Eventos a suscribir</label>
                         <div class="flex flex-wrap gap-2">
                             {% for event in ['messages', 'messaging_postbacks', 'message_deliveries', 'message_reads'] %}
-                            <span class="bg-indigo-50 text-indigo-700 text-xs font-mono px-2.5 py-1 rounded-full">{{ event }}</span>
+                            <span class="badge bg-indigo-50 text-indigo-700 ring-indigo-600/10 font-mono">{{ event }}</span>
                             {% endfor %}
                         </div>
+                    </div>
+
+                    <div class="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">
+                        <p class="text-xs font-semibold text-amber-800 mb-1">WhatsApp: capturar respuestas enviadas desde el celular</p>
+                        <p class="text-xs text-amber-700">
+                            Para que el sistema se entere cuando respondes manualmente desde la app de WhatsApp Business (no desde Metabridge),
+                            el número debe estar enlazado en modo <strong>coexistence</strong> (flujo de <em>embedded signup</em> con esa opción,
+                            no un número Cloud-API-only), y la app debe estar suscrita también al campo de webhook
+                            <code class="font-mono bg-amber-100 px-1 rounded">smb_message_echoes</code>, además de <code class="font-mono bg-amber-100 px-1 rounded">messages</code>.
+                            Sin eso, Meta no manda ese evento — es configuración del lado de Meta, el sistema ya sabe procesarlo en cuanto llega.
+                        </p>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="bg-white rounded-xl border border-gray-200 p-6 mb-4">
+    <div class="card p-6 mb-4">
         <div class="flex items-start gap-4">
-            <div class="w-8 h-8 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center font-bold text-sm shrink-0">3</div>
+            <div class="w-8 h-8 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center font-bold text-sm shrink-0">3</div>
             <div class="flex-1">
-                <h2 class="font-semibold text-gray-900 mb-1">Verificar que el webhook responde</h2>
-                <p class="text-sm text-gray-600 mb-3">Meta enviará un GET de verificación. Si muestra ✅, todo está bien.</p>
-                <ul class="space-y-1 text-sm text-gray-600 list-disc list-inside">
-                    <li>Asegúrate de que ngrok sigue corriendo</li>
-                    <li>Verifica que el Verify Token sea: <code class="bg-gray-100 px-1 rounded text-xs">{{ meta_verify_token }}</code></li>
-                    <li>La URL debe terminar en <code class="bg-gray-100 px-1 rounded text-xs">/api/webhook/meta</code></li>
+                <h2 class="section-title mb-1">Telegram: crear un bot y conectarlo</h2>
+                <p class="text-sm text-slate-600 mb-3">
+                    Abre <strong>@BotFather</strong> en Telegram, escribe <code class="bg-slate-100 px-1 rounded text-xs">/newbot</code> y sigue los pasos.
+                    Te dará un <strong>token</strong> (algo como <code class="bg-slate-100 px-1 rounded text-xs">123456:ABC-def...</code>).
+                </p>
+                <p class="text-sm text-slate-600 mb-3">
+                    Ve a <a href="/accounts" class="text-indigo-600 hover:text-indigo-700 hover:underline font-medium">Cuentas conectadas</a>, elige Telegram y pega ese token.
+                    A diferencia de Meta, <strong>no hace falta configurar nada manualmente</strong>: Metabridge registra el webhook
+                    automáticamente contra la API de Telegram apenas guardas la cuenta.
+                </p>
+                <p class="text-xs text-slate-400">
+                    Para que esto funcione en local, tu servidor debe ser accesible por HTTPS (ngrok del paso 1 ya cumple con eso).
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="card p-6 mb-4">
+        <div class="flex items-start gap-4">
+            <div class="w-8 h-8 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center font-bold text-sm shrink-0">4</div>
+            <div class="flex-1">
+                <h2 class="section-title mb-1">Email: conectar una cuenta por IMAP/SMTP</h2>
+                <p class="text-sm text-slate-600 mb-3">
+                    Metabridge revisa tu bandeja de entrada por IMAP cada
+                    <code class="bg-slate-100 px-1 rounded text-xs">{{ email_poll_interval_seconds }}s</code>
+                    y envía correos por SMTP — no requiere webhooks ni cambios de DNS.
+                </p>
+                <div class="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-3">
+                    <p class="text-xs font-semibold text-amber-800 mb-1">Usa una contraseña de aplicación</p>
+                    <p class="text-xs text-amber-700">
+                        Gmail y Outlook bloquean el login IMAP/SMTP con tu contraseña normal. Genera una
+                        "contraseña de aplicación" desde la configuración de seguridad de tu cuenta y úsala en
+                        <a href="/accounts" class="underline">Cuentas conectadas</a> en vez de tu contraseña real.
+                    </p>
+                </div>
+                <ul class="space-y-1 text-sm text-slate-600 list-disc list-inside">
+                    <li>Gmail: <code class="bg-slate-100 px-1 rounded text-xs">smtp.gmail.com:465</code> / <code class="bg-slate-100 px-1 rounded text-xs">imap.gmail.com:993</code></li>
+                    <li>Outlook: <code class="bg-slate-100 px-1 rounded text-xs">smtp.office365.com:587</code> / <code class="bg-slate-100 px-1 rounded text-xs">outlook.office365.com:993</code></li>
                 </ul>
             </div>
         </div>
     </div>
 
-    <div class="bg-white rounded-xl border border-gray-200 p-6 mb-4">
+    <div class="card p-6 mb-4">
         <div class="flex items-start gap-4">
-            <div class="w-8 h-8 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center font-bold text-sm shrink-0">4</div>
+            <div class="w-8 h-8 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center font-bold text-sm shrink-0">5</div>
             <div class="flex-1">
-                <h2 class="font-semibold text-gray-900 mb-1">Probar con un mensaje real</h2>
-                <ol class="space-y-2 text-sm text-gray-600 list-decimal list-inside">
+                <h2 class="section-title mb-1">Verificar que el webhook responde</h2>
+                <p class="text-sm text-slate-600 mb-3">Meta enviará un GET de verificación. Si muestra ✅, todo está bien.</p>
+                <ul class="space-y-1 text-sm text-slate-600 list-disc list-inside">
+                    <li>Asegúrate de que ngrok sigue corriendo</li>
+                    <li>Verifica que el Verify Token sea: <code class="bg-slate-100 px-1 rounded text-xs">{{ meta_verify_token }}</code></li>
+                    <li>La URL debe terminar en <code class="bg-slate-100 px-1 rounded text-xs">/api/webhook/meta</code></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="card p-6 mb-4">
+        <div class="flex items-start gap-4">
+            <div class="w-8 h-8 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center font-bold text-sm shrink-0">6</div>
+            <div class="flex-1">
+                <h2 class="section-title mb-1">Probar con un mensaje real</h2>
+                <ol class="space-y-2 text-sm text-slate-600 list-decimal list-inside">
                     <li>Abre Messenger desde cualquier cuenta de Facebook</li>
                     <li>Escribe a la página de Facebook que conectaste</li>
-                    <li>El mensaje debe aparecer en tu <a href="/inbox" class="text-indigo-600 hover:underline">Inbox</a> en segundos</li>
+                    <li>El mensaje debe aparecer en tu <a href="/inbox" class="text-indigo-600 hover:text-indigo-700 hover:underline font-medium">Inbox</a> en segundos</li>
                     <li>Responde desde el inbox — llegará al usuario en Messenger</li>
                 </ol>
                 <div class="mt-4">
-                    <a href="/inbox" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+                    <a href="/inbox" class="btn-primary bg-emerald-600 hover:bg-emerald-700">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
                         </svg>
@@ -111,23 +169,25 @@
         </div>
     </div>
 
-    <div class="bg-gray-50 border border-gray-200 rounded-xl p-6">
-        <h3 class="font-semibold text-gray-900 mb-4 text-sm">Estado de tu configuración</h3>
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-6">
+        <h3 class="font-semibold text-slate-900 mb-4 text-sm">Estado de tu configuración</h3>
         {% set checks = [
             (fb_account, 'Cuenta de Messenger conectada', fb_account.name if fb_account else none),
             (wa_account, 'Cuenta de WhatsApp conectada', none),
             (ig_account, 'Cuenta de Instagram conectada', none),
+            (tg_account, 'Cuenta de Telegram conectada', none),
+            (email_account, 'Cuenta de Email conectada', none),
             (template_count > 0, 'Plantillas creadas (' ~ template_count ~ ')', none),
             (webhook_count > 0, 'Webhook registrado (opcional)', none),
         ] %}
         <ul class="space-y-2 text-sm">
             {% for ok, label, extra in checks %}
             <li class="flex items-center gap-2">
-                <span class="w-5 h-5 rounded-full flex items-center justify-center text-xs {{ 'bg-emerald-100 text-emerald-700' if ok else 'bg-gray-200 text-gray-400' }}">
+                <span class="w-5 h-5 rounded-full flex items-center justify-center text-xs {{ 'bg-emerald-100 text-emerald-700' if ok else 'bg-slate-200 text-slate-400' }}">
                     {{ '✓' if ok else '○' }}
                 </span>
-                <span class="{{ 'text-gray-900' if ok else 'text-gray-400' }}">{{ label }}</span>
-                {% if extra %}<span class="text-xs text-gray-400">({{ extra }})</span>{% endif %}
+                <span class="{{ 'text-slate-900' if ok else 'text-slate-400' }}">{{ label }}</span>
+                {% if extra %}<span class="text-xs text-slate-400">({{ extra }})</span>{% endif %}
             </li>
             {% endfor %}
         </ul>

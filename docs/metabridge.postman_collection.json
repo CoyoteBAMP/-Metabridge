@@ -1,0 +1,371 @@
+{
+  "info": {
+    "name": "Metabridge API",
+    "description": "API pública de Metabridge (`/api/v1`): enviar mensajes y plantillas por WhatsApp/Messenger/Instagram, consultar conversaciones y cuentas, y registrar webhooks salientes para recibir eventos en tu sistema.\n\n**Autenticación:** todas las rutas requieren el header `X-API-Key` con tu API key (Configuración → API Key en el panel). Ya está configurado a nivel de colección mediante la variable `{{api_key}}` — solo cárgala en el entorno \"Metabridge - Local\" incluido.\n\nVer `docs/API.md` en el repositorio para el detalle completo de cada ruta y el catálogo de eventos de webhook.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key", "value": "X-API-Key", "type": "string" },
+      { "key": "value", "value": "{{api_key}}", "type": "string" },
+      { "key": "in", "value": "header", "type": "string" }
+    ]
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000/api/v1" },
+    { "key": "api_key", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Mensajes",
+      "description": "Envío de mensajes libres (sin plantilla) a un contacto en cualquier plataforma conectada.",
+      "item": [
+        {
+          "name": "Enviar mensaje libre",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/messages/send", "host": ["{{base_url}}"], "path": ["messages", "send"] },
+            "description": "Envía texto (u otro contenido soportado por la plataforma) a un contacto sin pasar por una plantilla. `account_id` se obtiene de `GET /accounts`; `to` es el teléfono (WhatsApp) o PSID (Messenger/Instagram) del destinatario.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"account_id\": {{account_id}},\n  \"to\": \"{{to}}\",\n  \"type\": \"text\",\n  \"content\": { \"text\": \"Hola, ¿en qué te ayudamos?\" }\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK — enviado",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": { "raw": "{{base_url}}/messages/send", "host": ["{{base_url}}"], "path": ["messages", "send"] },
+                "body": { "mode": "raw", "raw": "{\n  \"account_id\": 1,\n  \"to\": \"5215512345678\",\n  \"type\": \"text\",\n  \"content\": { \"text\": \"Hola, ¿en qué te ayudamos?\" }\n}" }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"status\": \"sent\",\n  \"result\": {\n    \"messaging_product\": \"whatsapp\",\n    \"messages\": [{ \"id\": \"wamid.HBgLNTIxNTUxMjM0NTY3OBUCABIYFjNBMTIzNDU2Nzg5MEFCQ0RFRjAA\" }]\n  }\n}"
+            },
+            {
+              "name": "404 Not Found — cuenta inválida",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": { "raw": "{{base_url}}/messages/send", "host": ["{{base_url}}"], "path": ["messages", "send"] },
+                "body": { "mode": "raw", "raw": "{\n  \"account_id\": 999,\n  \"to\": \"5215512345678\",\n  \"type\": \"text\",\n  \"content\": { \"text\": \"Hola\" }\n}" }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"detail\": \"Cuenta no encontrada o inactiva.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Plantillas",
+      "description": "Las plantillas se crean y editan desde el panel; el envío siempre se dispara desde tu sistema llamando a esta API.",
+      "item": [
+        {
+          "name": "Listar plantillas",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/templates", "host": ["{{base_url}}"], "path": ["templates"] },
+            "description": "Devuelve todas las plantillas del usuario dueño de la API key, con las variables que cada una requiere."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "url": { "raw": "{{base_url}}/templates", "host": ["{{base_url}}"], "path": ["templates"] }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "[\n  {\n    \"id\": 4,\n    \"name\": \"Pedido confirmado\",\n    \"category\": \"pedido\",\n    \"platforms\": [\"whatsapp\"],\n    \"body\": \"¡Tu pedido #{numero_pedido} está confirmado! Lo enviamos en 24-48h.\",\n    \"required_variables\": [\"numero_pedido\"]\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Enviar plantilla",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/templates/send", "host": ["{{base_url}}"], "path": ["templates", "send"] },
+            "description": "Renderiza y envía una plantilla existente. `platform` debe ser whatsapp, facebook, instagram, telegram o email. `account_id` solo es obligatorio si tienes más de una cuenta activa en esa plataforma.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"platform\": \"whatsapp\",\n  \"to\": \"{{to}}\",\n  \"template_id\": {{template_id}},\n  \"variables\": { \"numero_pedido\": \"10293\" }\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK — enviado",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": { "raw": "{{base_url}}/templates/send", "host": ["{{base_url}}"], "path": ["templates", "send"] },
+                "body": { "mode": "raw", "raw": "{\n  \"platform\": \"whatsapp\",\n  \"to\": \"5215512345678\",\n  \"template_id\": 4,\n  \"variables\": { \"numero_pedido\": \"10293\" }\n}" }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"status\": \"sent\",\n  \"rendered_text\": \"¡Tu pedido #10293 está confirmado! Lo enviamos en 24-48h.\",\n  \"result\": { \"messaging_product\": \"whatsapp\", \"messages\": [{ \"id\": \"wamid.ABCD1234\" }] }\n}"
+            },
+            {
+              "name": "422 Unprocessable Entity — faltan variables",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": { "raw": "{{base_url}}/templates/send", "host": ["{{base_url}}"], "path": ["templates", "send"] },
+                "body": { "mode": "raw", "raw": "{\n  \"platform\": \"whatsapp\",\n  \"to\": \"5215512345678\",\n  \"template_id\": 4,\n  \"variables\": {}\n}" }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"detail\": \"Faltan variables para renderizar la plantilla: numero_pedido.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Conversaciones",
+      "description": "Lectura del historial de conversaciones y mensajes ya sincronizados en Metabridge (paginado, más recientes primero).",
+      "item": [
+        {
+          "name": "Listar conversaciones",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/conversations?page=1",
+              "host": ["{{base_url}}"], "path": ["conversations"],
+              "query": [{ "key": "page", "value": "1" }]
+            },
+            "description": "Lista paginada de conversaciones (20 por página)."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "url": { "raw": "{{base_url}}/conversations?page=1", "host": ["{{base_url}}"], "path": ["conversations"], "query": [{ "key": "page", "value": "1" }] }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 10,\n      \"contact_id\": \"5215512345678\",\n      \"contact_name\": \"Ana Pérez\",\n      \"last_message_at\": \"2026-08-18T14:32:10\",\n      \"platform\": \"whatsapp\",\n      \"account_name\": \"Soporte WA\"\n    }\n  ],\n  \"page\": 1,\n  \"per_page\": 20,\n  \"total\": 57\n}"
+            }
+          ]
+        },
+        {
+          "name": "Mensajes de una conversación",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/conversations/{{conversation_id}}/messages?page=1",
+              "host": ["{{base_url}}"], "path": ["conversations", "{{conversation_id}}", "messages"],
+              "query": [{ "key": "page", "value": "1" }]
+            },
+            "description": "Historial de mensajes de una conversación (50 por página)."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "url": { "raw": "{{base_url}}/conversations/10/messages?page=1", "host": ["{{base_url}}"], "path": ["conversations", "10", "messages"], "query": [{ "key": "page", "value": "1" }] }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 101,\n      \"direction\": \"inbound\",\n      \"type\": \"text\",\n      \"content\": { \"text\": \"Hola, quiero info\" },\n      \"sent_at\": \"2026-08-18T14:30:00\"\n    }\n  ],\n  \"page\": 1,\n  \"per_page\": 50,\n  \"total\": 12\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "GET",
+                "url": { "raw": "{{base_url}}/conversations/999/messages?page=1", "host": ["{{base_url}}"], "path": ["conversations", "999", "messages"], "query": [{ "key": "page", "value": "1" }] }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"detail\": \"Conversación no encontrada.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cuentas",
+      "description": "CRUD de cuentas conectadas (whatsapp, facebook, instagram). Telegram y email se conectan desde el panel web.",
+      "item": [
+        {
+          "name": "Listar cuentas",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/accounts", "host": ["{{base_url}}"], "path": ["accounts"] },
+            "description": "Lista todas las cuentas conectadas del usuario."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": { "method": "GET", "url": { "raw": "{{base_url}}/accounts", "host": ["{{base_url}}"], "path": ["accounts"] } },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "[\n  { \"id\": 1, \"platform\": \"whatsapp\", \"name\": \"Soporte WA\", \"active\": true }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Crear cuenta",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/accounts", "host": ["{{base_url}}"], "path": ["accounts"] },
+            "description": "Conecta una cuenta nueva. `platform` acepta whatsapp, facebook o instagram. `phone_number_id` solo aplica (y es requerido) para whatsapp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"platform\": \"whatsapp\",\n  \"platform_account_id\": \"1234567890\",\n  \"name\": \"Cuenta principal\",\n  \"access_token\": \"EAAG...\",\n  \"phone_number_id\": \"1234567890\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": { "raw": "{{base_url}}/accounts", "host": ["{{base_url}}"], "path": ["accounts"] },
+                "body": { "mode": "raw", "raw": "{\n  \"platform\": \"whatsapp\",\n  \"platform_account_id\": \"1234567890\",\n  \"name\": \"Cuenta principal\",\n  \"access_token\": \"EAAG...\",\n  \"phone_number_id\": \"1234567890\"\n}" }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"id\": 5,\n  \"platform\": \"whatsapp\",\n  \"name\": \"Cuenta principal\",\n  \"active\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Ver cuenta",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/accounts/{{account_id}}", "host": ["{{base_url}}"], "path": ["accounts", "{{account_id}}"] },
+            "description": "Detalle de una cuenta por id."
+          }
+        },
+        {
+          "name": "Actualizar cuenta",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/accounts/{{account_id}}", "host": ["{{base_url}}"], "path": ["accounts", "{{account_id}}"] },
+            "description": "Actualiza campos parciales: name, access_token y/o active.",
+            "body": { "mode": "raw", "raw": "{\n  \"active\": true\n}" }
+          }
+        },
+        {
+          "name": "Eliminar cuenta",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/accounts/{{account_id}}", "host": ["{{base_url}}"], "path": ["accounts", "{{account_id}}"] },
+            "description": "Elimina la cuenta. Responde 204 sin cuerpo."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhooks",
+      "description": "Registro de endpoints propios para recibir eventos en tiempo real (mensajes entrantes/salientes y señales de tus Flujos).",
+      "item": [
+        {
+          "name": "Listar webhooks",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/webhooks", "host": ["{{base_url}}"], "path": ["webhooks"] },
+            "description": "Lista tus webhooks registrados. El secret no se vuelve a mostrar aquí, solo al crearlo."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": { "method": "GET", "url": { "raw": "{{base_url}}/webhooks", "host": ["{{base_url}}"], "path": ["webhooks"] } },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "[\n  { \"id\": 1, \"url\": \"https://tu-sistema.com/hooks/metabridge\", \"events\": [\"message.received\"], \"active\": true }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Registrar webhook",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/webhooks", "host": ["{{base_url}}"], "path": ["webhooks"] },
+            "description": "Registra una URL propia para recibir eventos. Si omites `events`, recibes todos. Guarda el `secret` de la respuesta: no se vuelve a mostrar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://tu-sistema.com/hooks/metabridge\",\n  \"events\": [\"message.received\", \"lead.interested\", \"sale.completed\", \"appointment.booked\", \"question.received\"]\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": { "raw": "{{base_url}}/webhooks", "host": ["{{base_url}}"], "path": ["webhooks"] },
+                "body": { "mode": "raw", "raw": "{\n  \"url\": \"https://tu-sistema.com/hooks/metabridge\",\n  \"events\": [\"message.received\", \"lead.interested\"]\n}" }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"id\": 1,\n  \"url\": \"https://tu-sistema.com/hooks/metabridge\",\n  \"events\": [\"message.received\", \"lead.interested\"],\n  \"active\": true,\n  \"secret\": \"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Ver webhook",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/webhooks/{{webhook_id}}", "host": ["{{base_url}}"], "path": ["webhooks", "{{webhook_id}}"] },
+            "description": "Detalle de un webhook por id."
+          }
+        },
+        {
+          "name": "Actualizar webhook",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/webhooks/{{webhook_id}}", "host": ["{{base_url}}"], "path": ["webhooks", "{{webhook_id}}"] },
+            "description": "Actualiza url, events y/o active. Útil para desactivar un webhook sin borrarlo.",
+            "body": { "mode": "raw", "raw": "{\n  \"active\": false\n}" }
+          }
+        },
+        {
+          "name": "Eliminar webhook",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/webhooks/{{webhook_id}}", "host": ["{{base_url}}"], "path": ["webhooks", "{{webhook_id}}"] },
+            "description": "Elimina el webhook. Responde 204 sin cuerpo."
+          }
+        }
+      ]
+    }
+  ]
+}

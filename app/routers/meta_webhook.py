@@ -1,7 +1,5 @@
 import json
 import logging
-import random
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Request, Depends, BackgroundTasks
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -9,24 +7,12 @@ from sqlalchemy.orm import Session
 
 from app.config import META_VERIFY_TOKEN
 from app.database import get_db
-from app.services import normalizer
-from app.services import messenger, instagram
-from app.models.connected_account import ConnectedAccount
-from app.models.conversation import Conversation
-from app.models.message import Message
-from app.models.message_template import MessageTemplate
+from app.services import normalizer, flow_engine, ingest
 from app.tasks import deliver_webhooks
 from app.webhook_monitor import record_event
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-
-AUTO_REPLIES = [
-    "¡Hola! Gracias por escribirnos. En breve te atendemos.",
-    "¡Recibido! Pronto un agente te contactará.",
-    "Gracias por tu mensaje. Estamos aquí para ayudarte.",
-    "¡Hola! Ya recibimos tu mensaje, te respondemos enseguida.",
-]
 
 
 @router.get("/api/webhook/meta")
@@ -74,21 +60,12 @@ async def handle(request: Request, background_tasks: BackgroundTasks, db: Sessio
         if not normalized:
             record_event(
                 kind="event", status="ignored", platform=platform,
-                detail="normalize() devolvió None: probablemente es un evento de eco (is_echo), de entrega/lectura, o sin 'message'.",
+                detail=_describe_ignored(payload),
                 payload=payload,
             )
             return JSONResponse({"status": "ignored"})
 
-        query = db.query(ConnectedAccount).filter(
-            ConnectedAccount.platform == platform,
-            ConnectedAccount.active == True,
-        )
-        if platform == "whatsapp":
-            query = query.filter(ConnectedAccount.phone_number_id == normalized["account_id"])
-        else:
-            query = query.filter(ConnectedAccount.platform_account_id == normalized["account_id"])
-
-        account = query.first()
+        account = ingest.find_account(db, platform, normalized["account_id"])
         if not account:
             record_event(
                 kind="event", status="account_not_found", platform=platform,
@@ -100,45 +77,36 @@ async def handle(request: Request, background_tasks: BackgroundTasks, db: Sessio
             )
             return JSONResponse({"status": "account_not_found"})
 
-        conversation = db.query(Conversation).filter(
-            Conversation.connected_account_id == account.id,
-            Conversation.contact_id == normalized["from"],
-        ).first()
-
-        if not conversation:
-            conversation = Conversation(
-                connected_account_id=account.id,
-                contact_id=normalized["from"],
-                contact_name=normalized.get("contact_name"),
+        if normalized["kind"] == "status":
+            updated = ingest.handle_status_update(normalized, account, db)
+            record_event(
+                kind="event", status="ok" if updated else "ignored", platform=platform,
+                detail=(
+                    f"Estado actualizado a '{normalized['status']}' para el mensaje {normalized['platform_msg_id']}."
+                    if updated else
+                    f"Llegó un status '{normalized['status']}' para {normalized['platform_msg_id']} pero no hay ningún Message local con ese id."
+                ),
+                payload=payload,
             )
-            db.add(conversation)
-            db.flush()
+            return JSONResponse({"status": "ok"})
 
-        conversation.last_message_at = datetime.now(timezone.utc)
-        if normalized.get("contact_name") and not conversation.contact_name:
-            conversation.contact_name = normalized["contact_name"]
+        # kind == "message"
+        result = ingest.ingest_message(normalized, account, db, raw_payload=payload)
+        if result["status"] == "duplicate":
+            return JSONResponse({"status": "duplicate"})
 
-        message = Message(
-            conversation_id=conversation.id,
-            platform_message_id=normalized["platform_msg_id"],
-            direction="inbound",
-            type=normalized["type"],
-            content=normalized["content"],
-            raw_payload=payload,
-            sent_at=datetime.fromtimestamp(int(normalized["timestamp"]), tz=timezone.utc),
-        )
-        db.add(message)
-        db.commit()
-        db.refresh(message)
+        message = result["message"]
+        conversation = result["conversation"]
+        direction = result["direction"]
 
-        background_tasks.add_task(deliver_webhooks, message.id, account.user_id, db)
-        background_tasks.add_task(_auto_reply, platform, account, normalized["from"], account.user_id, db)
+        event_name = "message.received" if direction == "inbound" else "message.sent"
+        background_tasks.add_task(deliver_webhooks, message.id, account.user_id, db, event_name)
+        if direction == "inbound" and normalized["type"] == "text":
+            background_tasks.add_task(
+                flow_engine.handle_inbound, platform, account, conversation.id, message.id,
+                normalized["content"].get("text") or "", db,
+            )
 
-        record_event(
-            kind="event", status="ok", platform=platform,
-            detail=f"Mensaje guardado (id={message.id}) de contacto {normalized['from']}.",
-            payload=payload,
-        )
         return JSONResponse({"status": "ok"})
     except Exception as e:
         logger.exception("[webhook] error procesando payload")
@@ -146,18 +114,24 @@ async def handle(request: Request, background_tasks: BackgroundTasks, db: Sessio
         return JSONResponse({"status": "error", "detail": str(e)}, status_code=500)
 
 
-def _auto_reply(platform: str, account, recipient_id: str, user_id: int, db: Session):
-    template = db.query(MessageTemplate).filter(
-        MessageTemplate.user_id == user_id,
-        MessageTemplate.category == "saludo",
-    ).order_by(MessageTemplate.created_at.desc()).first()
-
-    text = template.render() if template else random.choice(AUTO_REPLIES)
-
+def _describe_ignored(payload: dict) -> str:
     try:
-        if platform == "facebook":
-            messenger.send_text(account, recipient_id, text)
-        elif platform == "instagram":
-            instagram.send_text(account, recipient_id, text)
-    except Exception as e:
-        logger.error("[webhook] error auto-respuesta: %s", e)
+        entry = payload["entry"][0]
+        if entry.get("messaging"):
+            messaging = entry["messaging"][0]
+        elif entry.get("changes"):
+            messaging = entry["changes"][0]["value"]
+        else:
+            messaging = entry
+    except (KeyError, IndexError):
+        return "No se pudo interpretar el payload (estructura inesperada)."
+
+    if "read" in messaging:
+        return "Es un evento de 'leído' (read receipt) — normal, no trae texto de mensaje. No es un bug."
+    if "delivery" in messaging:
+        return "Es una confirmación de entrega (delivery) — normal, no trae texto de mensaje. No es un bug."
+    if "reaction" in messaging:
+        return "Es una reacción (like/emoji) a un mensaje — no genera un mensaje nuevo."
+    if "message" not in messaging:
+        return f"El evento no trae 'message'. Claves presentes: {list(messaging.keys())}."
+    return "El evento trae 'message' pero con un formato que el normalizador no reconoce todavía."

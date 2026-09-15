@@ -1,0 +1,103 @@
+{% extends "layouts/app.html" %}
+{% block title %}{{ contact.name or 'Contacto' }}{% endblock %}
+
+{% set stage_labels = {'lead': 'Lead', 'contacted': 'Contactado', 'negotiating': 'Negociando', 'won': 'Ganado', 'lost': 'Perdido'} %}
+
+{% block content %}
+<div class="p-6 lg:p-8 max-w-3xl mx-auto"
+     x-data="{
+        fields: {{ (contact.custom_fields.items() | list if contact.custom_fields else []) | tojson }}.map(([k, v]) => ({ key: k, value: v })),
+        addField() { this.fields.push({ key: '', value: '' }); },
+        removeField(i) { this.fields.splice(i, 1); },
+     }">
+
+    <div class="flex items-center justify-between mb-6 gap-4">
+        <div>
+            <a href="/contacts" class="link-muted">← Contactos</a>
+            <h1 class="page-title mt-1">{{ contact.name or 'Sin nombre' }}</h1>
+            <p class="page-sub">{{ contact.phone or '' }}{% if contact.phone and contact.email %} · {% endif %}{{ contact.email or '' }}</p>
+        </div>
+        <form method="POST" action="/contacts/{{ contact.id }}/delete" onsubmit="return confirm('¿Eliminar este contacto?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="link-danger">Eliminar contacto</button>
+        </form>
+    </div>
+
+    <form method="POST" action="/contacts/{{ contact.id }}/update" class="space-y-6">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div class="card p-6">
+            <h2 class="section-title mb-4">Datos básicos</h2>
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="field-label">Nombre</label>
+                    <input type="text" name="name" value="{{ contact.name or '' }}" class="field-input">
+                </div>
+                <div>
+                    <label class="field-label">Etapa</label>
+                    <select name="pipeline_stage" class="field-input">
+                        {% for s in pipeline_stages %}
+                        <option value="{{ s }}" {{ 'selected' if s == contact.pipeline_stage else '' }}>{{ stage_labels[s] }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="field-label">Teléfono</label>
+                    <input type="text" name="phone" value="{{ contact.phone or '' }}" class="field-input">
+                </div>
+                <div>
+                    <label class="field-label">Email</label>
+                    <input type="email" name="email" value="{{ contact.email or '' }}" class="field-input">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="field-label">Etiquetas (separadas por coma)</label>
+                    <input type="text" name="tags" value="{{ contact.tags or '' }}" placeholder="vip, mayorista, urgente" class="field-input">
+                </div>
+            </div>
+        </div>
+
+        <div class="card p-6">
+            <h2 class="section-title mb-4">Notas</h2>
+            <textarea name="notes" rows="4" class="field-input" placeholder="Historial, preferencias, lo que necesites recordar de este cliente...">{{ contact.notes or '' }}</textarea>
+        </div>
+
+        <div class="card p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="section-title">Campos personalizados</h2>
+                <button type="button" @click="addField()" class="link-muted">+ Agregar campo</button>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">Para lo que tu negocio necesite guardar y que no está arriba: dirección, plan contratado, RUT, etc.</p>
+            <div class="space-y-2">
+                <template x-for="(f, i) in fields" :key="i">
+                    <div class="flex items-center gap-2">
+                        <input type="text" x-model="f.key" name="custom_field_keys" placeholder="Nombre del campo" class="field-input flex-1">
+                        <input type="text" x-model="f.value" name="custom_field_values" placeholder="Valor" class="field-input flex-1">
+                        <button type="button" @click="removeField(i)" class="text-slate-400 hover:text-red-600 shrink-0 p-2">✕</button>
+                    </div>
+                </template>
+                <template x-if="fields.length === 0">
+                    <p class="text-sm text-slate-400">Sin campos personalizados todavía.</p>
+                </template>
+            </div>
+        </div>
+
+        <button type="submit" class="btn-primary">Guardar cambios</button>
+    </form>
+
+    <div class="card p-6 mt-6">
+        <h2 class="section-title mb-4">Conversaciones</h2>
+        {% if not contact.conversations %}
+        <p class="text-sm text-slate-400">Este contacto todavía no tiene conversaciones.</p>
+        {% else %}
+        <div class="divide-y divide-slate-100">
+            {% for conv in contact.conversations %}
+            <a href="/inbox/{{ conv.id }}" class="flex items-center justify-between py-3 hover:text-indigo-600 transition-colors">
+                <span class="text-sm">{{ conv.connected_account.platform | capitalize }} · {{ conv.contact_id }}</span>
+                <span class="text-xs text-slate-400">{{ conv.last_message_at | humanize if conv.last_message_at else '' }}</span>
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

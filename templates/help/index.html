@@ -1,0 +1,97 @@
+{% extends "layouts/app.html" %}
+{% import "macros/platform.html" as pf %}
+{% block title %}Ayuda{% endblock %}
+
+{% block content %}
+<div class="p-6 lg:p-8 max-w-4xl mx-auto" x-data="{ tab: 'whatsapp' }">
+
+    <div class="mb-8">
+        <p class="page-eyebrow">Centro de ayuda</p>
+        <h1 class="page-title">¿Cómo conecto mis cuentas?</h1>
+        <p class="page-sub">Elige tu plataforma, sigue los pasos y descarga el instructivo para consultarlo cuando quieras.</p>
+    </div>
+
+    <div class="flex gap-2 overflow-x-auto scrollbar-thin pb-1 mb-6">
+        {% for key, guide in guides.items() %}
+        <button @click="tab = '{{ key }}'"
+                :class="tab === '{{ key }}' ? 'border-slate-900 bg-slate-50 text-slate-900 shadow-sm' : 'border-slate-200 text-slate-500 hover:bg-slate-50'"
+                class="flex items-center gap-2 px-4 py-2.5 rounded-lg border text-sm font-medium shrink-0 transition-colors">
+            {{ pf.platform_badge(key, 'w-6 h-6', 'w-3.5 h-3.5') }}
+            {{ guide.label }}
+        </button>
+        {% endfor %}
+    </div>
+
+    {% for key, guide in guides.items() %}
+    <div x-show="tab === '{{ key }}'" x-cloak>
+
+        <div class="card p-6 mb-4">
+            <div class="flex items-start gap-4">
+                {{ pf.platform_badge(key, 'w-12 h-12', 'w-6 h-6') }}
+                <div class="flex-1">
+                    <h2 class="section-title text-lg mb-1">{{ guide.label }}</h2>
+                    <p class="text-sm text-slate-600 mb-3">{{ guide.tagline }}</p>
+                    <div class="flex flex-wrap gap-2 mb-4">
+                        {% for req in guide.requires %}
+                        <span class="badge bg-slate-100 text-slate-600 ring-slate-500/10">{{ req }}</span>
+                        {% endfor %}
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <a href="/ayuda/{{ key }}/descargar" class="btn-secondary bg-slate-100 hover:bg-slate-200">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+                            </svg>
+                            Descargar instructivo (.txt)
+                        </a>
+                        <a href="/accounts" class="btn-primary">
+                            Ir a Cuentas conectadas
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="space-y-3">
+            {% for step in guide.steps %}
+            <div class="card p-5">
+                <div class="flex items-start gap-4">
+                    <div class="w-7 h-7 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">{{ loop.index }}</div>
+                    <div class="flex-1">
+                        <h3 class="font-semibold text-slate-900 text-sm mb-1.5">{{ step.title }}</h3>
+                        <ul class="space-y-1 text-sm text-slate-600">
+                            {% for line in step.body %}
+                            <li class="flex items-start gap-2">
+                                <span class="text-slate-300 mt-1">•</span>
+                                <span>
+                                    {%- if '/api/webhook/meta' in line or line.strip().startswith('Verify token') or 'smtp.' in line or 'imap.' in line -%}
+                                        <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs font-mono text-slate-800">{{ line }}</code>
+                                    {%- else -%}
+                                        {{ line }}
+                                    {%- endif -%}
+                                </span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="mt-6 flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-5 py-4">
+            <div class="flex items-center gap-3">
+                <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <p class="text-sm text-emerald-800">¿Ya tienes tus credenciales de {{ guide.label }}? Regístralas en Cuentas conectadas.</p>
+            </div>
+            <a href="/accounts" class="text-sm font-medium text-emerald-700 hover:text-emerald-800 shrink-0">Conectar ahora →</a>
+        </div>
+    </div>
+    {% endfor %}
+
+</div>
+{% endblock %}

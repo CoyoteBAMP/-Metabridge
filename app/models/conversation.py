@@ -12,9 +12,12 @@ class Conversation(Base):
     connected_account_id = Column(Integer, ForeignKey("connected_accounts.id", ondelete="CASCADE"))
     contact_id = Column(String(255))
     contact_name = Column(String(255), nullable=True)
+    crm_contact_id = Column(Integer, ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True)
     last_message_at = Column(DateTime, nullable=True)
+    flow_state = Column(String(50), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     connected_account = relationship("ConnectedAccount", back_populates="conversations")
     messages = relationship("Message", back_populates="conversation", cascade="all, delete-orphan", order_by="Message.sent_at")
+    contact = relationship("Contact", back_populates="conversations")
