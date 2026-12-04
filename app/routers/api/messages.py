@@ -10,7 +10,7 @@ from app.models.connected_account import ConnectedAccount
 from app.models.contact import Contact
 from app.models.conversation import Conversation
 from app.models.message import Message
-from app.services import whatsapp, messenger, instagram, telegram, email_service
+from app.services import whatsapp, messenger, instagram, telegram, email_service, alerts
 from app.tasks import deliver_webhooks
 from app.webhook_monitor import record_event
 
@@ -41,7 +41,7 @@ def send(
 ):
     account = db.query(ConnectedAccount).filter(
         ConnectedAccount.id == body.account_id,
-        ConnectedAccount.user_id == current_user.id,
+        ConnectedAccount.user_id == current_user.tenant_id,
         ConnectedAccount.active == True,
     ).first()
 
@@ -53,7 +53,7 @@ def send(
         Conversation.contact_id == body.to,
     ).first()
     if not conversation:
-        contact = Contact(user_id=current_user.id, phone=body.to)
+        contact = Contact(user_id=current_user.tenant_id, phone=body.to)
         db.add(contact)
         db.flush()
         conversation = Conversation(connected_account_id=account.id, contact_id=body.to, crm_contact_id=contact.id)
@@ -88,6 +88,7 @@ def send(
         result = {"error": {"message": f"No se pudo contactar la API de {account.platform}: {e}"}}
 
     failed = bool(result.get("error"))
+    alerts.check_send_result(account, result)
     msg_id = (
         (result.get("messages") or [{}])[0].get("id")
         or result.get("message_id")
@@ -109,7 +110,7 @@ def send(
     db.commit()
     db.refresh(msg)
 
-    record_event(
+    record_event(user_id=current_user.tenant_id, 
         kind="send", status="error" if failed else "ok", platform=account.platform,
         detail=(
             f"Error al enviar a {body.to}: {result.get('error', {}).get('message', result)}"
@@ -119,7 +120,7 @@ def send(
         payload=result,
     )
 
-    background_tasks.add_task(deliver_webhooks, msg.id, current_user.id, db, "message.sent")
-    realtime.publish(current_user.id, {"type": "message", "data": realtime.message_payload(msg)})
+    background_tasks.add_task(deliver_webhooks, msg.id, current_user.tenant_id, db, "message.sent")
+    realtime.publish(current_user.tenant_id, {"type": "message", "data": realtime.message_payload(msg)})
 
     return {"status": "failed" if failed else "sent", "result": result}

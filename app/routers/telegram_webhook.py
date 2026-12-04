@@ -35,6 +35,7 @@ async def handle(
         record_event(kind="event", status="invalid_json", platform="telegram", detail="El body recibido no es JSON válido.")
         return JSONResponse({"status": "invalid_json"}, status_code=400)
 
+    account = None
     try:
         account = db.query(ConnectedAccount).filter(
             ConnectedAccount.id == account_id,
@@ -51,7 +52,7 @@ async def handle(
 
         normalized = normalizer.normalize("telegram", payload)
         if not normalized:
-            record_event(
+            record_event(user_id=account.user_id, 
                 kind="event", status="ignored", platform="telegram",
                 detail="El update no trae message.text (puede ser edited_message, sticker, callback_query, etc.).",
                 payload=payload,
@@ -74,5 +75,5 @@ async def handle(
         return JSONResponse({"status": "ok"})
     except Exception as e:
         logger.exception("[telegram webhook] error procesando payload")
-        record_event(kind="event", status="error", platform="telegram", detail=str(e), payload=payload)
-        return JSONResponse({"status": "error", "detail": str(e)}, status_code=500)
+        record_event(user_id=account.user_id if account else None, kind="event", status="error", platform="telegram", detail=str(e), payload=payload)
+        return JSONResponse({"status": "error"}, status_code=500)

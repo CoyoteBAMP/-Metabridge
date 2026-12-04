@@ -9,9 +9,11 @@ from app.models.webhook_delivery import WebhookDelivery
 from app.models.flow import Flow, FlowRule
 from app.models.contact import Contact
 from app.models.ai_settings import AISettings
+from app.models.conversation_note import ConversationNote
+from app.models.shared_state import AppLock, RateLimitHit
 
 __all__ = [
     "Base", "User", "ConnectedAccount", "Conversation",
     "Message", "MessageTemplate", "DeveloperWebhook", "WebhookDelivery",
-    "Flow", "FlowRule", "Contact", "AISettings",
+    "Flow", "FlowRule", "Contact", "AISettings", "ConversationNote",
 ]

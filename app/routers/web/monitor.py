@@ -11,5 +11,5 @@ router = APIRouter()
 @router.get("/monitor", response_class=HTMLResponse)
 async def index(request: Request, current_user=Depends(require_auth)):
     ctx = base_context(request, current_user)
-    ctx["events"] = get_events()
+    ctx["events"] = get_events(current_user.tenant_id)
     return templates.TemplateResponse("monitor/index.html", ctx)

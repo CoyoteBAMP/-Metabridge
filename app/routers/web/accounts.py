@@ -17,7 +17,7 @@ router = APIRouter()
 
 @router.get("/accounts", response_class=HTMLResponse)
 async def index(request: Request, db: Session = Depends(get_db), current_user=Depends(require_auth)):
-    accounts = db.query(ConnectedAccount).filter(ConnectedAccount.user_id == current_user.id).all()
+    accounts = db.query(ConnectedAccount).filter(ConnectedAccount.user_id == current_user.tenant_id).all()
     ctx = base_context(request, current_user)
     ctx["accounts"] = accounts
     return templates.TemplateResponse("accounts/index.html", ctx)
@@ -51,7 +51,7 @@ async def store(
         if not me.get("ok"):
             set_old(request, {"platform": platform, "name": name, "platform_account_id": platform_account_id})
             ctx = base_context(request, current_user, errors={"access_token": "No se pudo validar el bot: " + me.get("description", "token inválido.")})
-            ctx["accounts"] = db.query(ConnectedAccount).filter(ConnectedAccount.user_id == current_user.id).all()
+            ctx["accounts"] = db.query(ConnectedAccount).filter(ConnectedAccount.user_id == current_user.tenant_id).all()
             return templates.TemplateResponse("accounts/index.html", ctx, status_code=422)
         platform_account_id = str(me["result"]["id"])
     elif platform == "email":
@@ -73,7 +73,7 @@ async def store(
         ).first()
 
         if existing:
-            existing.user_id = current_user.id
+            existing.user_id = current_user.tenant_id
             existing.name = name
             existing.access_token = resolved_access_token
             existing.phone_number_id = resolved_phone_number_id
@@ -82,7 +82,7 @@ async def store(
             account = existing
         else:
             account = ConnectedAccount(
-                user_id=current_user.id,
+                user_id=current_user.tenant_id,
                 platform=platform,
                 platform_account_id=platform_account_id,
                 name=name,
@@ -105,13 +105,13 @@ async def store(
             f"No se pudo guardar la cuenta: {e.orig}"
         )
         ctx = base_context(request, current_user, errors={"platform_account_id": message})
-        ctx["accounts"] = db.query(ConnectedAccount).filter(ConnectedAccount.user_id == current_user.id).all()
+        ctx["accounts"] = db.query(ConnectedAccount).filter(ConnectedAccount.user_id == current_user.tenant_id).all()
         return templates.TemplateResponse("accounts/index.html", ctx, status_code=422)
 
     if platform == "telegram":
         webhook_url = f"{APP_URL}/api/webhook/telegram/{account.id}"
         result = telegram.set_webhook(access_token, webhook_url, TELEGRAM_WEBHOOK_SECRET)
-        record_event(
+        record_event(user_id=current_user.tenant_id, 
             kind="event", status="ok" if result.get("ok") else "error", platform="telegram",
             detail=f"setWebhook a {webhook_url}: {result.get('description', 'ok')}",
         )
@@ -139,7 +139,7 @@ async def update(
 ):
     check_csrf(request, csrf_token)
     account = db.query(ConnectedAccount).filter(
-        ConnectedAccount.id == account_id, ConnectedAccount.user_id == current_user.id
+        ConnectedAccount.id == account_id, ConnectedAccount.user_id == current_user.tenant_id
     ).first()
     if not account:
         flash(request, "Cuenta no encontrada.")
@@ -151,14 +151,14 @@ async def update(
         me = telegram.get_me(access_token)
         if not me.get("ok"):
             ctx = base_context(request, current_user, errors={"access_token": "No se pudo validar el bot: " + me.get("description", "token inválido.")})
-            ctx["accounts"] = db.query(ConnectedAccount).filter(ConnectedAccount.user_id == current_user.id).all()
+            ctx["accounts"] = db.query(ConnectedAccount).filter(ConnectedAccount.user_id == current_user.tenant_id).all()
             ctx["edit_account_id"] = account_id
             return templates.TemplateResponse("accounts/index.html", ctx, status_code=422)
         account.access_token = access_token
         account.platform_account_id = str(me["result"]["id"])
         webhook_url = f"{APP_URL}/api/webhook/telegram/{account.id}"
         result = telegram.set_webhook(access_token, webhook_url, TELEGRAM_WEBHOOK_SECRET)
-        record_event(
+        record_event(user_id=current_user.tenant_id, 
             kind="event", status="ok" if result.get("ok") else "error", platform="telegram",
             detail=f"setWebhook a {webhook_url}: {result.get('description', 'ok')}",
         )
@@ -185,7 +185,7 @@ async def update(
     except IntegrityError as e:
         db.rollback()
         ctx = base_context(request, current_user, errors={"platform_account_id": f"No se pudo actualizar: {e.orig}"})
-        ctx["accounts"] = db.query(ConnectedAccount).filter(ConnectedAccount.user_id == current_user.id).all()
+        ctx["accounts"] = db.query(ConnectedAccount).filter(ConnectedAccount.user_id == current_user.tenant_id).all()
         return templates.TemplateResponse("accounts/index.html", ctx, status_code=422)
 
     flash(request, "Cuenta actualizada correctamente.")
@@ -202,7 +202,7 @@ async def toggle(
 ):
     check_csrf(request, csrf_token)
     account = db.query(ConnectedAccount).filter(
-        ConnectedAccount.id == account_id, ConnectedAccount.user_id == current_user.id
+        ConnectedAccount.id == account_id, ConnectedAccount.user_id == current_user.tenant_id
     ).first()
     if account:
         account.active = not account.active
@@ -221,7 +221,7 @@ async def destroy(
 ):
     check_csrf(request, csrf_token)
     account = db.query(ConnectedAccount).filter(
-        ConnectedAccount.id == account_id, ConnectedAccount.user_id == current_user.id
+        ConnectedAccount.id == account_id, ConnectedAccount.user_id == current_user.tenant_id
     ).first()
     if account:
         db.delete(account)

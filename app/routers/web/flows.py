@@ -29,7 +29,7 @@ def _flow_or_none(flow_id: int, user_id: int, db: Session) -> Flow | None:
 
 @router.get("/flows", response_class=HTMLResponse)
 async def index(request: Request, db: Session = Depends(get_db), current_user=Depends(require_auth)):
-    flows = db.query(Flow).filter(Flow.user_id == current_user.id).order_by(Flow.created_at.desc()).all()
+    flows = db.query(Flow).filter(Flow.user_id == current_user.tenant_id).order_by(Flow.created_at.desc()).all()
     ctx = base_context(request, current_user)
     ctx["flows"] = flows
     ctx["presets"] = flow_presets.PRESETS
@@ -48,7 +48,7 @@ async def store(
 ):
     check_csrf(request, csrf_token)
     flow = Flow(
-        user_id=current_user.id, name=name, description=description or None,
+        user_id=current_user.tenant_id, name=name, description=description or None,
         platforms=_clean_platforms(platforms), is_active=True,
     )
     db.add(flow)
@@ -71,19 +71,19 @@ async def apply_preset(
         flash(request, "Plantilla de flujo desconocida.", "error")
         return RedirectResponse("/flows", status_code=302)
 
-    flow = flow_presets.apply_preset(key, current_user.id, db)
+    flow = flow_presets.apply_preset(key, current_user.tenant_id, db)
     flash(request, f"Flujo '{flow.name}' creado a partir de la plantilla. Revisa y ajusta las reglas.")
     return RedirectResponse(f"/flows/{flow.id}", status_code=302)
 
 
 @router.get("/flows/{flow_id}", response_class=HTMLResponse)
 async def show(flow_id: int, request: Request, db: Session = Depends(get_db), current_user=Depends(require_auth)):
-    flow = _flow_or_none(flow_id, current_user.id, db)
+    flow = _flow_or_none(flow_id, current_user.tenant_id, db)
     if not flow:
         flash(request, "Flujo no encontrado.", "error")
         return RedirectResponse("/flows", status_code=302)
 
-    tpls = db.query(MessageTemplate).filter(MessageTemplate.user_id == current_user.id).all()
+    tpls = db.query(MessageTemplate).filter(MessageTemplate.user_id == current_user.tenant_id).all()
     ctx = base_context(request, current_user)
     ctx["flow"] = flow
     ctx["templates"] = tpls
@@ -104,7 +104,7 @@ async def update(
     csrf_token: str = Form(...),
 ):
     check_csrf(request, csrf_token)
-    flow = _flow_or_none(flow_id, current_user.id, db)
+    flow = _flow_or_none(flow_id, current_user.tenant_id, db)
     if flow:
         flow.name = name
         flow.description = description or None
@@ -123,7 +123,7 @@ async def toggle(
     csrf_token: str = Form(...),
 ):
     check_csrf(request, csrf_token)
-    flow = _flow_or_none(flow_id, current_user.id, db)
+    flow = _flow_or_none(flow_id, current_user.tenant_id, db)
     if flow:
         flow.is_active = not flow.is_active
         db.commit()
@@ -140,7 +140,7 @@ async def destroy(
     csrf_token: str = Form(...),
 ):
     check_csrf(request, csrf_token)
-    flow = _flow_or_none(flow_id, current_user.id, db)
+    flow = _flow_or_none(flow_id, current_user.tenant_id, db)
     if flow:
         db.delete(flow)
         db.commit()
@@ -166,7 +166,7 @@ async def add_rule(
     csrf_token: str = Form(...),
 ):
     check_csrf(request, csrf_token)
-    flow = _flow_or_none(flow_id, current_user.id, db)
+    flow = _flow_or_none(flow_id, current_user.tenant_id, db)
     if flow and match_type in MATCH_TYPES and action_type in ACTION_TYPES:
         db.add(FlowRule(
             flow_id=flow.id,
@@ -194,7 +194,7 @@ async def delete_rule(
     csrf_token: str = Form(...),
 ):
     check_csrf(request, csrf_token)
-    flow = _flow_or_none(flow_id, current_user.id, db)
+    flow = _flow_or_none(flow_id, current_user.tenant_id, db)
     if flow:
         rule = db.query(FlowRule).filter(FlowRule.id == rule_id, FlowRule.flow_id == flow.id).first()
         if rule:

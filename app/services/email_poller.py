@@ -7,6 +7,7 @@ from app.database import SessionLocal
 from app.models.connected_account import ConnectedAccount
 from app.services import email_service, flow_engine, ingest, media_storage
 from app.tasks import deliver_webhooks
+from app import shared_lock
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,14 @@ def _poll_once() -> None:
 
 def _loop() -> None:
     while True:
-        _poll_once()
+        # Con varios workers solo lee los buzones el que tiene el turno (si se cae, otro lo toma).
+        try:
+            my_turn = shared_lock.acquire("email_poller", ttl_seconds=EMAIL_POLL_INTERVAL_SECONDS * 3)
+        except Exception:
+            logger.exception("[email_poller] no se pudo consultar el turno; se intenta en el siguiente ciclo")
+            my_turn = False
+        if my_turn:
+            _poll_once()
         time.sleep(EMAIL_POLL_INTERVAL_SECONDS)
 
 

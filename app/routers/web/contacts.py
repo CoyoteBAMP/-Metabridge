@@ -21,7 +21,7 @@ async def index(
     request: Request, db: Session = Depends(get_db), current_user=Depends(require_auth),
     q: str = "", stage: str = "", tag: str = "",
 ):
-    query = db.query(Contact).filter(Contact.user_id == current_user.id)
+    query = db.query(Contact).filter(Contact.user_id == current_user.tenant_id)
     if q:
         like = f"%{q}%"
         query = query.filter(
@@ -50,7 +50,7 @@ async def store(
 ):
     check_csrf(request, csrf_token)
     contact = Contact(
-        user_id=current_user.id, name=name.strip() or None,
+        user_id=current_user.tenant_id, name=name.strip() or None,
         phone=phone.strip() or None, email=email.strip() or None,
     )
     db.add(contact)
@@ -62,7 +62,7 @@ async def store(
 
 @router.get("/contacts/{contact_id}", response_class=HTMLResponse)
 async def show(contact_id: int, request: Request, db: Session = Depends(get_db), current_user=Depends(require_auth)):
-    contact = _contact_or_none(contact_id, current_user.id, db)
+    contact = _contact_or_none(contact_id, current_user.tenant_id, db)
     if not contact:
         flash(request, "Contacto no encontrado.", "error")
         return RedirectResponse("/contacts", status_code=302)
@@ -81,7 +81,7 @@ async def update(
     csrf_token: str = Form(...),
 ):
     check_csrf(request, csrf_token)
-    contact = _contact_or_none(contact_id, current_user.id, db)
+    contact = _contact_or_none(contact_id, current_user.tenant_id, db)
     if contact:
         contact.name = name.strip() or None
         contact.phone = phone.strip() or None
@@ -109,7 +109,7 @@ async def destroy(
     csrf_token: str = Form(...),
 ):
     check_csrf(request, csrf_token)
-    contact = _contact_or_none(contact_id, current_user.id, db)
+    contact = _contact_or_none(contact_id, current_user.tenant_id, db)
     if contact:
         db.delete(contact)
         db.commit()

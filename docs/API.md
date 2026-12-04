@@ -28,12 +28,15 @@ Junto a este documento hay una colección de Postman lista para importar: `metab
 
 ## 1. Autenticación
 
-Todas las rutas de `/api/v1/*` requieren tu API key, enviada de una de estas dos formas:
+Todas las rutas de `/api/v1/*` requieren tu API key, enviada en el header:
 
 ```
 X-API-Key: mb_live_xxxxxxxxxxxxxxxx
 ```
-o como query param `?api_key=mb_live_xxxxxxxxxxxxxxxx`.
+
+Ya **no** se acepta como query param (`?api_key=...`), porque la URL queda guardada en logs de servidores y proxies. Si la mandas así recibirás un `401`.
+
+**Límite de peticiones:** cada API key puede hacer hasta 120 peticiones por minuto (configurable con `API_RATE_LIMIT_PER_MINUTE`). Si te pasas, la API responde `429` con el header `Retry-After` indicando cuántos segundos esperar.
 
 Tu API key se genera y regenera desde el panel en **Configuración → API Key** (`/settings/api-key`). Regenerarla invalida la anterior de inmediato — si tienes integraciones en producción, coordina el cambio antes de regenerar.
 
@@ -239,7 +242,9 @@ def verify(raw_body: bytes, signature_header: str, secret: str) -> bool:
 
 ### 7.4 Reintentos
 
-Cada evento se entrega **un solo intento**, con timeout de 10s. Si tu endpoint no responde 2xx, la entrega queda marcada como `failed` (consultable desde el panel de Webhooks) pero no se reintenta automáticamente hoy — diseña tu endpoint para responder rápido y sin errores.
+Los eventos se envían en segundo plano desde una cola: Metabridge no espera a tu sistema para seguir trabajando, y si el servidor se reinicia, las entregas que quedaron pendientes se vuelven a encolar al arrancar. Cada evento se intenta entregar hasta **3 veces** (configurable con `WEBHOOK_MAX_ATTEMPTS`), con timeout de 10s por intento y espera creciente entre intentos (2s, 4s...). Se reintenta cuando tu endpoint no responde, responde `5xx` o responde `429`. Otros `4xx` no se reintentan, porque indican que tu sistema rechazó el payload. Si después de todos los intentos no hay un `2xx`, la entrega queda marcada como `failed` con el número de intentos. Desde el panel (**Webhooks**) puedes ver las entregas fallidas recientes de cada webhook y reenviarlas con el botón **Reenviar**, por ejemplo después de que tu sistema estuvo caído un rato.
+
+Como un evento puede llegar más de una vez (por ejemplo, si tu endpoint lo procesó pero tardó más de 10s en responder), usa `message.id` para descartar duplicados.
 
 ---
 
@@ -267,6 +272,7 @@ Los errores no usan un sobre propio: son la respuesta estándar de FastAPI, `{"d
 |---|---|
 | 401 | Falta o es inválida la `X-API-Key`. |
 | 404 | El recurso no existe o no pertenece a tu cuenta. |
+| 429 | Superaste el límite de peticiones por minuto. Espera los segundos que indica `Retry-After`. |
 | 422 | Datos inválidos (plataforma no soportada, variables faltantes, ambigüedad de cuenta, etc.) — revisa `detail` en la respuesta. |
 | 500 | Error inesperado del servidor o de la plataforma (WhatsApp/Messenger/Instagram) al procesar la solicitud. |
 

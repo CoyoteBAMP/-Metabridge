@@ -1,0 +1,15 @@
+{
+  "name": "metabridge-frontend",
+  "private": true,
+  "description": "Compila el CSS del panel (Tailwind) y copia Alpine.js a static/. Los archivos generados se versionan, así que el servidor no necesita Node.",
+  "scripts": {
+    "build": "npm run build:css && npm run build:js",
+    "build:css": "tailwindcss -c frontend/tailwind.config.js -i frontend/app.css -o static/css/app.css --minify",
+    "build:js": "node -e \"require('fs').copyFileSync('node_modules/alpinejs/dist/cdn.min.js','static/js/alpine.min.js')\"",
+    "watch": "tailwindcss -c frontend/tailwind.config.js -i frontend/app.css -o static/css/app.css --watch"
+  },
+  "devDependencies": {
+    "alpinejs": "3.14.9",
+    "tailwindcss": "3.4.17"
+  }
+}

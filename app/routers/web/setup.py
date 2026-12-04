@@ -16,33 +16,33 @@ router = APIRouter()
 @router.get("/setup", response_class=HTMLResponse)
 async def index(request: Request, db: Session = Depends(get_db), current_user=Depends(require_auth)):
     fb_account = db.query(ConnectedAccount).filter(
-        ConnectedAccount.user_id == current_user.id,
+        ConnectedAccount.user_id == current_user.tenant_id,
         ConnectedAccount.platform == "facebook",
         ConnectedAccount.active == True,
     ).first()
     wa_account = db.query(ConnectedAccount).filter(
-        ConnectedAccount.user_id == current_user.id,
+        ConnectedAccount.user_id == current_user.tenant_id,
         ConnectedAccount.platform == "whatsapp",
         ConnectedAccount.active == True,
     ).first()
     ig_account = db.query(ConnectedAccount).filter(
-        ConnectedAccount.user_id == current_user.id,
+        ConnectedAccount.user_id == current_user.tenant_id,
         ConnectedAccount.platform == "instagram",
         ConnectedAccount.active == True,
     ).first()
     tg_account = db.query(ConnectedAccount).filter(
-        ConnectedAccount.user_id == current_user.id,
+        ConnectedAccount.user_id == current_user.tenant_id,
         ConnectedAccount.platform == "telegram",
         ConnectedAccount.active == True,
     ).first()
     email_account = db.query(ConnectedAccount).filter(
-        ConnectedAccount.user_id == current_user.id,
+        ConnectedAccount.user_id == current_user.tenant_id,
         ConnectedAccount.platform == "email",
         ConnectedAccount.active == True,
     ).first()
-    template_count = db.query(MessageTemplate).filter(MessageTemplate.user_id == current_user.id).count()
+    template_count = db.query(MessageTemplate).filter(MessageTemplate.user_id == current_user.tenant_id).count()
     webhook_count = db.query(DeveloperWebhook).filter(
-        DeveloperWebhook.user_id == current_user.id, DeveloperWebhook.active == True
+        DeveloperWebhook.user_id == current_user.tenant_id, DeveloperWebhook.active == True
     ).count()
 
     ctx = base_context(request, current_user)

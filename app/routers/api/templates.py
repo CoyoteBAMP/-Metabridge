@@ -11,7 +11,7 @@ from app.models.connected_account import ConnectedAccount
 from app.models.conversation import Conversation
 from app.models.message import Message
 from app.models.message_template import MessageTemplate
-from app.services import whatsapp, messenger, instagram, telegram, email_service
+from app.services import whatsapp, messenger, instagram, telegram, email_service, alerts
 from app.tasks import deliver_webhooks
 
 router = APIRouter()
@@ -35,7 +35,7 @@ class SendTemplateRequest(BaseModel):
 
 @router.get("/templates")
 def index(db: Session = Depends(get_db), current_user=Depends(get_api_user)):
-    tpls = db.query(MessageTemplate).filter(MessageTemplate.user_id == current_user.id).all()
+    tpls = db.query(MessageTemplate).filter(MessageTemplate.user_id == current_user.tenant_id).all()
     return [
         {
             "id": t.id,
@@ -60,7 +60,7 @@ def send(
         raise HTTPException(status_code=422, detail="Plataforma inválida. Usa whatsapp, facebook, instagram, telegram o email.")
 
     accounts_query = db.query(ConnectedAccount).filter(
-        ConnectedAccount.user_id == current_user.id,
+        ConnectedAccount.user_id == current_user.tenant_id,
         ConnectedAccount.platform == body.platform,
         ConnectedAccount.active == True,
     )
@@ -81,7 +81,7 @@ def send(
 
     template = db.query(MessageTemplate).filter(
         MessageTemplate.id == body.template_id,
-        MessageTemplate.user_id == current_user.id,
+        MessageTemplate.user_id == current_user.tenant_id,
     ).first()
     if not template:
         raise HTTPException(status_code=404, detail="Plantilla no encontrada.")
@@ -112,6 +112,7 @@ def send(
         db.flush()
 
     failed = bool(result.get("error"))
+    alerts.check_send_result(account, result)
     msg_id = (
         (result.get("messages") or [{}])[0].get("id")
         or result.get("message_id")
@@ -137,7 +138,7 @@ def send(
     db.commit()
     db.refresh(msg)
 
-    background_tasks.add_task(deliver_webhooks, msg.id, current_user.id, db, "message.sent")
-    realtime.publish(current_user.id, {"type": "message", "data": realtime.message_payload(msg)})
+    background_tasks.add_task(deliver_webhooks, msg.id, current_user.tenant_id, db, "message.sent")
+    realtime.publish(current_user.tenant_id, {"type": "message", "data": realtime.message_payload(msg)})
 
     return {"status": "failed" if failed else "sent", "rendered_text": text, "result": result}

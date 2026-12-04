@@ -5,8 +5,9 @@ from fastapi import APIRouter, Request, Depends, BackgroundTasks
 from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy.orm import Session
 
-from app.config import META_VERIFY_TOKEN
+from app.config import META_VERIFY_TOKEN, META_APP_SECRET
 from app.database import get_db
+from app.security import verify_meta_signature
 from app.services import normalizer, flow_engine, ingest
 from app.tasks import deliver_webhooks
 from app.webhook_monitor import record_event
@@ -35,15 +36,30 @@ def verify(request: Request):
 @router.post("/api/webhook/meta")
 async def handle(request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     raw_body = await request.body()
+
+    if META_APP_SECRET:
+        if not verify_meta_signature(raw_body, request.headers.get("X-Hub-Signature-256"), META_APP_SECRET):
+            logger.warning("[webhook] firma X-Hub-Signature-256 inválida o ausente; se rechaza la petición")
+            record_event(
+                kind="event", status="forbidden",
+                detail="Firma X-Hub-Signature-256 inválida o ausente. Revisa que META_APP_SECRET sea el App Secret de tu app de Meta.",
+            )
+            return JSONResponse({"status": "forbidden"}, status_code=403)
+    else:
+        logger.warning("[webhook] META_APP_SECRET no está configurado: no se valida la firma de Meta")
+
     try:
         payload = json.loads(raw_body)
     except ValueError:
-        logger.warning("[webhook] body no es JSON válido: %s", raw_body[:500])
+        logger.warning("[webhook] body no es JSON válido (%s bytes)", len(raw_body))
         record_event(kind="event", status="invalid_json", detail="El body recibido no es JSON válido.")
         return JSONResponse({"status": "invalid_json"}, status_code=400)
 
-    logger.info("[webhook] payload recibido: %s", payload)
+    # El payload trae mensajes, nombres y teléfonos de los clientes finales: no va al log
+    # (queda en el monitor del panel, que solo se lo muestra al dueño de la cuenta).
+    logger.info("[webhook] evento recibido de Meta: object=%s", payload.get("object") if isinstance(payload, dict) else None)
 
+    account = None
     try:
         platform = normalizer.detect_platform(payload)
         logger.info("[webhook] plataforma: %s", platform)
@@ -79,7 +95,7 @@ async def handle(request: Request, background_tasks: BackgroundTasks, db: Sessio
 
         if normalized["kind"] == "status":
             updated = ingest.handle_status_update(normalized, account, db)
-            record_event(
+            record_event(user_id=account.user_id, 
                 kind="event", status="ok" if updated else "ignored", platform=platform,
                 detail=(
                     f"Estado actualizado a '{normalized['status']}' para el mensaje {normalized['platform_msg_id']}."
@@ -110,8 +126,9 @@ async def handle(request: Request, background_tasks: BackgroundTasks, db: Sessio
         return JSONResponse({"status": "ok"})
     except Exception as e:
         logger.exception("[webhook] error procesando payload")
-        record_event(kind="event", status="error", detail=str(e), payload=payload)
-        return JSONResponse({"status": "error", "detail": str(e)}, status_code=500)
+        record_event(user_id=account.user_id if account else None, kind="event", status="error", detail=str(e), payload=payload)
+        # El detalle del error queda en el log y en el monitor; a quien llama no se le expone.
+        return JSONResponse({"status": "error"}, status_code=500)
 
 
 def _describe_ignored(payload: dict) -> str:

@@ -105,6 +105,29 @@
                     </button>
                 </div>
             </div>
+
+            {% set failed = failed_deliveries.get(webhook.id, []) %}
+            {% if failed %}
+            <div class="mt-4 border border-red-100 rounded-lg overflow-hidden">
+                <p class="text-xs font-medium text-red-700 bg-red-50 px-4 py-2">Entregas fallidas recientes ({{ failed|length }})</p>
+                <ul class="divide-y divide-slate-100">
+                    {% for d in failed %}
+                    <li class="flex items-center justify-between gap-3 px-4 py-2 text-xs">
+                        <div class="min-w-0">
+                            <span class="font-mono text-slate-700">{{ d.event or 'evento sin registrar' }}</span>
+                            <span class="text-slate-400">· mensaje #{{ d.message_id }} · {{ d.attempt }} intento{{ 's' if d.attempt != 1 else '' }}
+                                · {{ d.response_status or 'sin respuesta' }}</span>
+                            <span class="block text-slate-400">{{ d.created_at.strftime('%d/%m/%Y %H:%M') if d.created_at else '' }}</span>
+                        </div>
+                        <form method="POST" action="/webhooks/deliveries/{{ d.id }}/retry" class="shrink-0">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="text-indigo-600 hover:text-indigo-700 font-medium">Reenviar</button>
+                        </form>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
         </div>
         {% endfor %}
     </div>

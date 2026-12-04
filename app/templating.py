@@ -1,7 +1,31 @@
 from datetime import datetime, timedelta, timezone
 from fastapi.templating import Jinja2Templates
 
-templates = Jinja2Templates(directory="templates")
+class _Templates(Jinja2Templates):
+    """Acepta la forma vieja TemplateResponse("vista.html", {"request": request, ...})
+    que usan todas las rutas y la traduce a la nueva TemplateResponse(request, "vista.html", ...),
+    así Starlette deja de lanzar DeprecationWarning sin tocar cada llamada."""
+
+    def TemplateResponse(self, *args, **kwargs):
+        if args and isinstance(args[0], str):
+            name, context, *rest = args
+            return super().TemplateResponse(context["request"], name, context, *rest, **kwargs)
+        return super().TemplateResponse(*args, **kwargs)
+
+
+templates = _Templates(directory="templates")
+
+
+def _asset_version() -> str:
+    """Cambia cada vez que se recompila el CSS, para que el navegador no use una copia vieja."""
+    import os
+    try:
+        return str(int(os.path.getmtime("static/css/app.css")))
+    except OSError:
+        return "0"
+
+
+templates.env.globals["asset_version"] = _asset_version()
 
 
 def _humanize_time(dt) -> str:

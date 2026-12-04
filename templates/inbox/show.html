@@ -3,7 +3,8 @@
 {% block title %}{{ conversation.contact_name or conversation.contact_id }}{% endblock %}
 
 {% block content %}
-<div class="flex h-[calc(100vh-0px)] lg:h-screen">
+<div class="flex h-[calc(100vh-57px)] lg:h-screen" x-data="{ notesOpen: location.hash === '#notas' }"
+     x-effect="notesOpen; $nextTick(() => { const c = document.getElementById('messages-container'); if (c) c.scrollTop = c.scrollHeight; })">
 
     <aside class="hidden lg:flex flex-col w-72 border-r border-slate-200 bg-white">
         <div class="px-4 py-4 border-b border-slate-100">
@@ -24,6 +25,10 @@
                         {% if conv.last_message_at %} · {{ conv.last_message_at | humanize }}{% endif %}
                     </p>
                 </div>
+                {% if sidebar_unread.get(conv.id) %}
+                <span class="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-indigo-600 text-white text-[11px] font-semibold flex items-center justify-center tabular-nums"
+                      aria-label="{{ sidebar_unread[conv.id] }} sin leer">{{ sidebar_unread[conv.id] }}</span>
+                {% endif %}
             </a>
             {% endfor %}
         </div>
@@ -31,8 +36,8 @@
 
     <div class="flex-1 flex flex-col chat-bg min-w-0">
 
-        <div class="flex items-center gap-4 bg-white/90 backdrop-blur border-b border-slate-200 px-6 py-3.5 shrink-0 shadow-sm z-10">
-            <a href="/inbox" class="text-slate-400 hover:text-slate-600 lg:hidden">
+        <div class="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-2 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 sm:py-3.5 shrink-0 shadow-sm z-10">
+            <a href="/inbox" class="text-slate-400 hover:text-slate-600 lg:hidden" aria-label="Volver al inbox">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
                 </svg>
@@ -51,10 +56,64 @@
                 </div>
                 {% endif %}
             </div>
-            {% if conversation.crm_contact_id %}
-            <a href="/contacts/{{ conversation.crm_contact_id }}" class="link-muted shrink-0">Ver ficha CRM →</a>
-            {% endif %}
+            <div class="flex items-center gap-2 w-full sm:w-auto sm:shrink-0">
+                <form method="POST" action="/inbox/{{ conversation.id }}/status">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label for="conv-status" class="sr-only">Estado de la conversación</label>
+                    <select id="conv-status" name="status" onchange="this.form.submit()"
+                            class="text-xs font-medium border border-slate-200 rounded-lg py-1.5 pl-2.5 pr-7 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30
+                                   {{ 'text-amber-700' if conversation.status == 'pending' else '' }}">
+                        {% for key, label in [('open', 'Abierta'), ('pending', 'Pendiente'), ('closed', 'Cerrada')] %}
+                        <option value="{{ key }}" {{ 'selected' if conversation.status == key else '' }}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <noscript><button type="submit" class="link-muted">Guardar</button></noscript>
+                </form>
+                <button type="button" @click="notesOpen = !notesOpen" :aria-expanded="notesOpen.toString()" aria-controls="notas"
+                        class="inline-flex items-center gap-1.5 text-xs font-medium border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-600 hover:bg-slate-100 transition-colors">
+                    <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+                    Notas{% if notes %} <span class="tabular-nums">({{ notes | length }})</span>{% endif %}
+                </button>
+                {% if conversation.crm_contact_id %}
+                <a href="/contacts/{{ conversation.crm_contact_id }}" class="link-muted hidden sm:inline">Ficha CRM →</a>
+                {% endif %}
+            </div>
         </div>
+
+        <section id="notas" x-show="notesOpen" x-cloak aria-label="Notas internas"
+                 class="bg-amber-50/60 border-b border-amber-200 px-4 sm:px-6 py-4 shrink-0 max-h-[45vh] overflow-y-auto scrollbar-thin">
+            <div class="flex items-center justify-between mb-2">
+                <h2 class="text-sm font-semibold text-slate-900">Notas internas</h2>
+                <span class="text-xs text-slate-500">Solo las ve tu equipo, nunca el cliente.</span>
+            </div>
+            <form method="POST" action="/inbox/{{ conversation.id }}/notes" class="flex gap-2 mb-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="note-body" class="sr-only">Nueva nota</label>
+                <textarea id="note-body" name="body" rows="2" required maxlength="5000"
+                          placeholder="Ej.: Quiere visitar la casa el sábado; ya le mandé la ficha."
+                          class="field-input flex-1 resize-y"></textarea>
+                <button type="submit" class="btn-primary self-start">Guardar</button>
+            </form>
+            {% if notes %}
+            <ul class="space-y-2">
+                {% for note in notes %}
+                <li class="bg-white border border-amber-200 rounded-lg px-3 py-2 text-sm">
+                    <p class="whitespace-pre-wrap break-words text-slate-800">{{ note.body }}</p>
+                    <div class="mt-1 flex items-center justify-between text-xs text-slate-500">
+                        <span>{{ note.author.name if note.author else 'Usuario eliminado' }} · {{ note.created_at | humanize }}</span>
+                        <form method="POST" action="/inbox/{{ conversation.id }}/notes/{{ note.id }}/delete"
+                              onsubmit="return confirm('¿Borrar esta nota?')">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="link-danger">Borrar</button>
+                        </form>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-xs text-slate-500">Todavía no hay notas.</p>
+            {% endif %}
+        </section>
 
         <div class="flex-1 overflow-y-auto px-4 sm:px-8 py-5 space-y-1 scrollbar-thin" id="messages-container">
             {% if not messages %}
@@ -79,7 +138,7 @@
             <div class="flex {{ 'justify-end' if is_out else 'justify-start' }} {{ 'mt-0.5' if grouped and not new_day else 'mt-3' }}" data-msg="{{ msg.id }}">
                 <div class="max-w-[85%] sm:max-w-md">
                     <div class="px-4 py-2.5 text-sm shadow-sm
-                        {{ 'bg-slate-900 text-white rounded-2xl' if is_out else 'bg-white text-slate-800 border border-slate-100 rounded-2xl' }}
+                        {{ 'msg-out bg-slate-900 text-white rounded-2xl' if is_out else 'bg-white text-slate-800 border border-slate-100 rounded-2xl' }}
                         {{ 'rounded-br-md' if is_out else 'rounded-bl-md' }}">
                         {% if msg.reply_to_message %}
                         {% set rt = msg.reply_to_message %}
@@ -95,7 +154,7 @@
                         {% if msg.type == 'text' %}
                             <span class="whitespace-pre-wrap break-words">{{ msg.content.get('text', '') }}</span>
                         {% elif msg.type == 'image' %}
-                            <img src="/inbox/media/{{ msg.id }}" loading="lazy" class="rounded-lg max-w-full max-h-64 object-contain">
+                            <img src="/inbox/media/{{ msg.id }}" loading="lazy" alt="{{ msg.content.get('caption') or ('Imagen enviada' if is_out else 'Imagen recibida') }}" class="rounded-lg max-w-full max-h-64 object-contain">
                             {% if msg.content.get('caption') %}<p class="mt-1 whitespace-pre-wrap break-words">{{ msg.content.get('caption') }}</p>{% endif %}
                         {% elif msg.type == 'video' %}
                             <video controls class="rounded-lg max-w-full max-h-64" src="/inbox/media/{{ msg.id }}"></video>
@@ -133,6 +192,7 @@
         <div class="bg-white border-t border-slate-200 px-4 py-3 shrink-0"
              x-data="{
                 showTemplates: false,
+                tplQuery: null,
                 mediaName: '',
                 recording: false,
                 recordSeconds: 0,
@@ -140,7 +200,18 @@
                 _recorder: null,
                 _chunks: [],
                 _timer: null,
-                setText(body) { $refs.msgInput.value = body; this.showTemplates = false; $refs.msgInput.focus(); },
+                setText(body) { $refs.msgInput.value = body; this.showTemplates = false; this.tplQuery = null; $refs.msgInput.focus(); },
+                onType(value) {
+                    this.tplQuery = value.startsWith('/') ? value.slice(1).toLowerCase() : null;
+                    this.showTemplates = this.tplQuery !== null;
+                },
+                matches(name, body) { return this.tplQuery === null || name.includes(this.tplQuery) || body.includes(this.tplQuery); },
+                pickFirstTemplate() {
+                    if (this.tplQuery === null) return false;
+                    const first = [...this.$root.querySelectorAll('[data-tpl]')].find(b => b.style.display !== 'none');
+                    if (first) { first.click(); return true; }
+                    return false;
+                },
                 clearMedia() { $refs.mediaInput.value = ''; this.mediaName = ''; },
                 formatTime(s) { const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); },
                 async startRecording() {
@@ -194,15 +265,16 @@
             <div x-show="showTemplates" x-cloak
                  class="mb-3 bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto scrollbar-thin">
                 <div class="px-3 py-2 border-b border-slate-100 flex items-center justify-between">
-                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Plantillas</span>
-                    <button @click="showTemplates = false" class="text-slate-400 hover:text-slate-600">
+                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Plantillas <span class="normal-case font-normal tracking-normal">· escribe / en el mensaje para buscarlas</span></span>
+                    <button type="button" @click="showTemplates = false; tplQuery = null" class="text-slate-400 hover:text-slate-600" aria-label="Cerrar plantillas">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                         </svg>
                     </button>
                 </div>
                 {% for tpl in templates %}
-                <button type="button"
+                <button type="button" data-tpl
+                        x-show="matches({{ tpl.name | lower | tojson | forceescape }}, {{ tpl.body | lower | tojson | forceescape }})"
                         @click="setText({{ tpl.body | tojson | forceescape }})"
                         class="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
                     <p class="text-xs font-semibold text-indigo-700">{{ tpl.name }}</p>
@@ -219,26 +291,26 @@
             <template x-if="mediaName">
                 <div class="mb-2 flex items-center gap-2 text-xs text-slate-600 bg-slate-100 rounded-lg px-3 py-1.5 w-fit">
                     <span x-text="mediaName"></span>
-                    <button type="button" @click="clearMedia()" class="text-slate-400 hover:text-slate-700">✕</button>
+                    <button type="button" @click="clearMedia()" class="text-slate-400 hover:text-slate-700" aria-label="Quitar archivo">✕</button>
                 </div>
             </template>
 
             <div id="reply-preview" class="hidden mb-2 flex items-center gap-2 text-xs text-slate-600 bg-slate-100 rounded-lg pl-3 pr-2 py-1.5">
                 <span class="text-indigo-600 shrink-0">↩ Respondiendo a</span>
                 <span id="reply-preview-text" class="truncate flex-1"></span>
-                <button type="button" onclick="clearReply()" class="text-slate-400 hover:text-slate-700 shrink-0">✕</button>
+                <button type="button" onclick="clearReply()" class="text-slate-400 hover:text-slate-700 shrink-0" aria-label="Cancelar respuesta">✕</button>
             </div>
 
             <form method="POST" action="/inbox/{{ conversation.id }}/send"
                   enctype="multipart/form-data"
                   onsubmit="return this.text.value.trim().length > 0 || this.media.files.length > 0;"
-                  class="flex items-end gap-2">
+                  class="flex items-end gap-1 sm:gap-2">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="reply_to_message_id" id="reply-to-input" value="">
                 {% if templates %}
                 <button type="button" @click="showTemplates = !showTemplates"
-                        title="Usar plantilla"
-                        class="shrink-0 text-slate-400 hover:text-indigo-600 transition-colors p-2.5 rounded-lg hover:bg-slate-100">
+                        title="Usar plantilla" aria-label="Usar plantilla"
+                        class="shrink-0 text-slate-400 hover:text-indigo-600 transition-colors p-2 sm:p-2.5 rounded-lg hover:bg-slate-100">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
@@ -249,8 +321,8 @@
 
                 <template x-if="!recording">
                 <button type="button" @click="$refs.mediaInput.click()"
-                        title="Adjuntar imagen, video o audio"
-                        class="shrink-0 text-slate-400 hover:text-indigo-600 transition-colors p-2.5 rounded-lg hover:bg-slate-100">
+                        title="Adjuntar imagen, video o audio" aria-label="Adjuntar imagen, video o audio"
+                        class="shrink-0 text-slate-400 hover:text-indigo-600 transition-colors p-2 sm:p-2.5 rounded-lg hover:bg-slate-100">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
                     </svg>
@@ -259,8 +331,8 @@
 
                 <template x-if="!recording">
                 <button type="button" @click="startRecording()"
-                        title="Grabar audio"
-                        class="shrink-0 text-slate-400 hover:text-indigo-600 transition-colors p-2.5 rounded-lg hover:bg-slate-100">
+                        title="Grabar audio" aria-label="Grabar audio"
+                        class="shrink-0 text-slate-400 hover:text-indigo-600 transition-colors p-2 sm:p-2.5 rounded-lg hover:bg-slate-100">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/>
                     </svg>
@@ -268,9 +340,12 @@
                 </template>
 
                 <template x-if="!recording">
-                <textarea name="text" x-ref="msgInput" rows="1" placeholder="Escribe tu mensaje... (Enter para enviar)"
-                          class="flex-1 resize-none px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-4 focus:ring-slate-900/[0.06] focus:border-slate-400 transition-shadow"
-                          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();this.form.submit();}"></textarea>
+                <textarea name="text" x-ref="msgInput" rows="1" aria-label="Mensaje"
+                          placeholder="Escribe un mensaje…" title="Enter envía · Shift+Enter nueva línea · / busca plantillas"
+                          @input="onType($event.target.value)"
+                          class="flex-1 min-w-0 resize-none px-3 sm:px-4 py-2.5 border border-slate-300 rounded-xl text-sm placeholder:truncate focus:outline-none focus:ring-4 focus:ring-slate-900/[0.06] focus:border-slate-400 transition-shadow"
+                          @keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); if (!pickFirstTemplate()) $el.form.requestSubmit(); }"
+                          @keydown.escape="showTemplates = false; tplQuery = null"></textarea>
                 </template>
 
                 <template x-if="recording">
@@ -282,7 +357,7 @@
 
                 <template x-if="recording">
                 <button type="button" @click="cancelRecording()"
-                        title="Cancelar grabación"
+                        title="Cancelar grabación" aria-label="Cancelar grabación"
                         class="shrink-0 text-slate-400 hover:text-red-600 transition-colors p-2.5 rounded-lg hover:bg-slate-100">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
@@ -292,17 +367,17 @@
 
                 <template x-if="recording">
                 <button type="button" @click="stopRecording()"
-                        title="Detener grabación"
+                        title="Detener grabación" aria-label="Detener grabación"
                         class="shrink-0 bg-red-600 hover:bg-red-700 text-white rounded-xl px-4 py-2.5 transition-colors shadow-sm">
                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
                 </button>
                 </template>
 
                 <template x-if="!recording">
-                <button type="submit"
-                        class="shrink-0 bg-slate-900 hover:bg-slate-800 text-white rounded-xl px-4 py-2.5 transition-colors shadow-sm">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                <button type="submit" aria-label="Enviar mensaje" title="Enviar"
+                        class="btn-send shrink-0 bg-slate-900 hover:bg-slate-800 text-white rounded-xl px-4 py-2.5 transition-colors shadow-sm">
+                    <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"/>
                     </svg>
                 </button>
                 </template>
@@ -384,7 +459,7 @@
             ? `<p class="text-xs text-red-500 mt-0.5 px-1 ${isOut ? 'text-right' : 'text-left'}">${escapeHtml(data.error)}</p>`
             : '';
         const bubbleClasses = isOut
-            ? 'bg-slate-900 text-white rounded-2xl rounded-br-md'
+            ? 'msg-out bg-slate-900 text-white rounded-2xl rounded-br-md'
             : 'bg-white text-slate-800 border border-slate-100 rounded-2xl rounded-bl-md';
         const quoteHtml = data.reply_to
             ? `<div class="mb-1.5 pl-2 py-0.5 border-l-2 truncate ${isOut ? 'border-white/40 text-white/70' : 'border-slate-300 text-slate-500'}">${escapeHtml(replySnippet(data.reply_to.type, data.reply_to.content))}</div>`

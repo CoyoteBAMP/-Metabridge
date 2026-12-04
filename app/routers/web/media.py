@@ -27,7 +27,7 @@ def get_media(message_id: int, db: Session = Depends(get_db), current_user=Depen
         raise HTTPException(status_code=404, detail="Mensaje no encontrado")
 
     account = message.conversation.connected_account
-    if account.user_id != current_user.id:
+    if account.user_id != current_user.tenant_id:
         raise HTTPException(status_code=404, detail="Mensaje no encontrado")
 
     content = message.content or {}

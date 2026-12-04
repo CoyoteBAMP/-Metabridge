@@ -1,1 +1,19 @@
 .env
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Archivos subidos por usuarios / descargados de las plataformas
+static/uploads/
+storage/
+
+# Copia vieja del proyecto con su propio repo git y .env (no se versiona aquí)
+metabridge-clean/
+
+# Frontend (las herramientas; el CSS/JS compilado sí se versiona)
+node_modules/
+
+# Respaldos de base de datos (tienen datos reales de clientes)
+*.sql

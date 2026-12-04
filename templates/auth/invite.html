@@ -1,0 +1,34 @@
+{% extends "layouts/auth.html" %}
+{% block title %}Unirte al equipo{% endblock %}
+
+{% block card %}
+{% if invalid %}
+<h1 class="text-lg font-semibold text-slate-900 mb-1 tracking-tight">La invitación ya no sirve</h1>
+<p class="text-sm text-slate-500 mt-2">Puede que hayan pasado más de 7 días o que ya se haya usado. Pide una nueva a quien te invitó.</p>
+<a href="/login" class="btn-primary w-full mt-6">Ir a iniciar sesión</a>
+{% else %}
+<h1 class="text-lg font-semibold text-slate-900 mb-1 tracking-tight">Únete al equipo de {{ owner_name }}</h1>
+<p class="text-sm text-slate-500 mb-6">Vas a entrar como <strong>{{ role_label | lower }}</strong> con el correo {{ email }}.</p>
+
+{% include "auth/_errors.html" %}
+
+<form method="POST" action="/invite/{{ token }}" class="space-y-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div>
+        <label for="name" class="field-label">Tu nombre</label>
+        <input id="name" type="text" name="name" required autofocus maxlength="100" autocomplete="name" class="field-input">
+    </div>
+    <div>
+        <label for="password" class="field-label">Contraseña</label>
+        <input id="password" type="password" name="password" required minlength="8" autocomplete="new-password"
+               aria-describedby="password-help" class="field-input">
+        <p id="password-help" class="mt-1.5 text-xs text-slate-500">Mínimo 8 caracteres.</p>
+    </div>
+    <div>
+        <label for="password_confirmation" class="field-label">Confirmar contraseña</label>
+        <input id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password" class="field-input">
+    </div>
+    <button type="submit" class="btn-primary w-full">Crear mi acceso</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -15,6 +15,7 @@ def record_event(
     platform: Optional[str] = None,
     detail: Optional[str] = None,
     payload: Optional[dict] = None,
+    user_id: Optional[int] = None,
 ) -> dict:
     """Guarda un evento en el buffer en memoria para poder verlo en /monitor.
 
@@ -29,15 +30,28 @@ def record_event(
         "platform": platform,
         "detail": detail,
         "payload": payload,
+        "user_id": user_id,
     }
     with _lock:
         _events.appendleft(event)
     return event
 
 
-def get_events(limit: int = 100) -> list:
+def get_events(user_id: int, limit: int = 100) -> list:
+    """Eventos que puede ver `user_id`: los suyos completos, y los que no se pudieron
+    atribuir a ninguna cuenta (p. ej. un ID de cuenta que no existe) sin el payload,
+    porque ese payload puede ser de otro cliente."""
+    visible = []
     with _lock:
-        return list(_events)[:limit]
+        events = list(_events)
+    for e in events:
+        if e.get("user_id") == user_id:
+            visible.append(e)
+        elif e.get("user_id") is None:
+            visible.append({**e, "payload": None})
+        if len(visible) >= limit:
+            break
+    return visible
 
 
 def clear_events() -> None:

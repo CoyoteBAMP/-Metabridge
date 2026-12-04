@@ -12,7 +12,7 @@ router = APIRouter()
 
 @router.get("/conversations")
 def list_conversations(page: int = 1, db: Session = Depends(get_db), current_user=Depends(get_api_user)):
-    account_ids = [a.id for a in db.query(ConnectedAccount.id).filter(ConnectedAccount.user_id == current_user.id).all()]
+    account_ids = [a.id for a in db.query(ConnectedAccount.id).filter(ConnectedAccount.user_id == current_user.tenant_id).all()]
     per_page = 20
     offset = (page - 1) * per_page
 
@@ -46,7 +46,7 @@ def list_conversations(page: int = 1, db: Session = Depends(get_db), current_use
 
 @router.get("/conversations/{conv_id}/messages")
 def list_messages(conv_id: int, page: int = 1, db: Session = Depends(get_db), current_user=Depends(get_api_user)):
-    account_ids = [a.id for a in db.query(ConnectedAccount.id).filter(ConnectedAccount.user_id == current_user.id).all()]
+    account_ids = [a.id for a in db.query(ConnectedAccount.id).filter(ConnectedAccount.user_id == current_user.tenant_id).all()]
 
     conv = db.query(Conversation).filter(
         Conversation.id == conv_id,

@@ -23,7 +23,7 @@ def _clean_platforms(platforms: list[str]) -> str | None:
 @router.get("/templates", response_class=HTMLResponse)
 async def index(request: Request, db: Session = Depends(get_db), current_user=Depends(require_auth)):
     tpls = db.query(MessageTemplate).filter(
-        MessageTemplate.user_id == current_user.id
+        MessageTemplate.user_id == current_user.tenant_id
     ).order_by(MessageTemplate.category, MessageTemplate.name).all()
 
     ctx = base_context(request, current_user)
@@ -46,11 +46,11 @@ async def store(
 
     if category not in CATEGORIES:
         ctx = base_context(request, current_user, errors={"category": "Categoría inválida."})
-        ctx["templates"] = db.query(MessageTemplate).filter(MessageTemplate.user_id == current_user.id).all()
+        ctx["templates"] = db.query(MessageTemplate).filter(MessageTemplate.user_id == current_user.tenant_id).all()
         return templates.TemplateResponse("templates_tpl/index.html", ctx, status_code=422)
 
     tpl = MessageTemplate(
-        user_id=current_user.id, name=name, body=body, category=category,
+        user_id=current_user.tenant_id, name=name, body=body, category=category,
         platforms=_clean_platforms(platforms),
     )
     db.add(tpl)
@@ -73,7 +73,7 @@ async def update(
 ):
     check_csrf(request, csrf_token)
     tpl = db.query(MessageTemplate).filter(
-        MessageTemplate.id == tpl_id, MessageTemplate.user_id == current_user.id
+        MessageTemplate.id == tpl_id, MessageTemplate.user_id == current_user.tenant_id
     ).first()
     if tpl and category in CATEGORIES:
         tpl.name = name
@@ -95,7 +95,7 @@ async def destroy(
 ):
     check_csrf(request, csrf_token)
     tpl = db.query(MessageTemplate).filter(
-        MessageTemplate.id == tpl_id, MessageTemplate.user_id == current_user.id
+        MessageTemplate.id == tpl_id, MessageTemplate.user_id == current_user.tenant_id
     ).first()
     if tpl:
         db.delete(tpl)

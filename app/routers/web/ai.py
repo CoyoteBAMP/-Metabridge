@@ -23,7 +23,7 @@ def _settings_or_new(user_id: int, db: Session) -> AISettings:
 
 @router.get("/settings/ai", response_class=HTMLResponse)
 async def show(request: Request, db: Session = Depends(get_db), current_user=Depends(require_auth)):
-    settings = _settings_or_new(current_user.id, db)
+    settings = _settings_or_new(current_user.tenant_id, db)
     ctx = base_context(request, current_user)
     ctx.update({
         "ai_settings": settings,
@@ -42,9 +42,9 @@ async def update(
     csrf_token: str = Form(...),
 ):
     check_csrf(request, csrf_token)
-    settings = db.query(AISettings).filter(AISettings.user_id == current_user.id).first()
+    settings = db.query(AISettings).filter(AISettings.user_id == current_user.tenant_id).first()
     if not settings:
-        settings = AISettings(user_id=current_user.id)
+        settings = AISettings(user_id=current_user.tenant_id)
         db.add(settings)
 
     settings.enabled = enabled == "on"

@@ -1,0 +1,93 @@
+{% extends "layouts/app.html" %}
+{% block title %}Equipo{% endblock %}
+
+{% block content %}
+<div class="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto">
+    <div class="mb-6">
+        <h1 class="page-title">Equipo</h1>
+        <p class="page-sub">Invita a las personas que atienden tus conversaciones. Todos ven los mismos datos de tu cuenta.</p>
+    </div>
+
+    <section class="card p-5 sm:p-6 mb-6" aria-labelledby="invite-title">
+        <h2 id="invite-title" class="section-title mb-4">Invitar a alguien</h2>
+        {% if errors %}
+        <div role="alert" class="mb-4 px-4 py-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+            {% for key, msg in errors.items() %}<p>{{ msg }}</p>{% endfor %}
+        </div>
+        {% endif %}
+        <form method="POST" action="/team/invite" class="flex flex-col sm:flex-row gap-3 sm:items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="flex-1">
+                <label for="invite-email" class="field-label">Correo</label>
+                <input id="invite-email" type="email" name="email" required autocomplete="off" placeholder="persona@tuempresa.com" class="field-input">
+            </div>
+            <div class="sm:w-48">
+                <label for="invite-role" class="field-label">Rol</label>
+                <select id="invite-role" name="role" class="field-input">
+                    <option value="agent">Agente</option>
+                    <option value="admin">Administrador</option>
+                </select>
+            </div>
+            <button type="submit" class="btn-primary">Invitar</button>
+        </form>
+        <dl class="mt-4 grid sm:grid-cols-2 gap-3 text-xs text-slate-500">
+            <div><dt class="font-semibold text-slate-700">Agente</dt><dd>Atiende el inbox y los contactos, y usa las plantillas.</dd></div>
+            <div><dt class="font-semibold text-slate-700">Administrador</dt><dd>Lo mismo, y además configura cuentas, flujos, webhooks, API e IA.</dd></div>
+        </dl>
+
+        {% if invite_link %}
+        <div class="mt-5 rounded-lg border border-indigo-200 bg-indigo-50 p-4" x-data="{ copied: false }">
+            <p class="text-sm font-medium text-indigo-700 mb-2">Enlace de invitación (dura 7 días)</p>
+            <div class="flex items-center gap-2">
+                <input type="text" readonly value="{{ invite_link }}" aria-label="Enlace de invitación" class="field-input font-mono text-xs" @focus="$el.select()">
+                <button type="button" class="btn-secondary shrink-0" @click="navigator.clipboard.writeText({{ invite_link | tojson | forceescape }}); copied = true; setTimeout(() => copied = false, 2000)">
+                    <span x-show="!copied">Copiar</span><span x-show="copied" x-cloak>¡Copiado!</span>
+                </button>
+            </div>
+            <p class="text-xs text-indigo-700/80 mt-2">Si el correo no le llega, mándale este enlace por otro medio. Quien lo abra podrá entrar a tu cuenta, así que compártelo solo con esa persona.</p>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="members-title">
+        <h2 id="members-title" class="section-title px-5 sm:px-6 py-4 border-b border-slate-100">Miembros</h2>
+        <ul class="divide-y divide-slate-100">
+            <li class="flex items-center gap-4 px-5 sm:px-6 py-4">
+                <div class="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 flex items-center justify-center text-white text-sm font-semibold shrink-0" aria-hidden="true">{{ current_user.name[0] | upper }}</div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-medium text-slate-900 truncate">{{ current_user.name }} <span class="text-slate-500 font-normal">(tú)</span></p>
+                    <p class="text-xs text-slate-500 truncate">{{ current_user.email }}</p>
+                </div>
+                <span class="badge bg-slate-100 text-slate-700 ring-slate-500/10">Dueño</span>
+            </li>
+            {% for m in members %}
+            <li class="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 px-5 sm:px-6 py-4">
+                <div class="flex items-center gap-4 flex-1 min-w-0">
+                    <div class="w-9 h-9 rounded-full bg-slate-200 flex items-center justify-center text-slate-700 text-sm font-semibold shrink-0" aria-hidden="true">{{ m.name[0] | upper }}</div>
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium text-slate-900 truncate">{{ m.name }}</p>
+                        <p class="text-xs text-slate-500 truncate">{{ m.email }}</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <form method="POST" action="/team/{{ m.id }}/role">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <label for="role-{{ m.id }}" class="sr-only">Rol de {{ m.name }}</label>
+                        <select id="role-{{ m.id }}" name="role" onchange="this.form.submit()" class="text-xs border border-slate-200 rounded-lg py-1.5 pl-2.5 pr-7 bg-white text-slate-700">
+                            <option value="agent" {{ 'selected' if m.role == 'agent' else '' }}>Agente</option>
+                            <option value="admin" {{ 'selected' if m.role == 'admin' else '' }}>Administrador</option>
+                        </select>
+                    </form>
+                    <form method="POST" action="/team/{{ m.id }}/delete" onsubmit="return confirm('¿Quitar a {{ m.name | e }} del equipo? Ya no podrá entrar.')">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="link-danger">Quitar</button>
+                    </form>
+                </div>
+            </li>
+            {% else %}
+            <li class="px-5 sm:px-6 py-6 text-sm text-slate-500">Todavía no invitas a nadie.</li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+{% endblock %}

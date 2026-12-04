@@ -33,7 +33,7 @@ def _webhook_or_404(webhook_id: int, user_id: int, db: Session) -> DeveloperWebh
 
 @router.get("/webhooks")
 def index(db: Session = Depends(get_db), current_user=Depends(get_api_user)):
-    webhooks = db.query(DeveloperWebhook).filter(DeveloperWebhook.user_id == current_user.id).all()
+    webhooks = db.query(DeveloperWebhook).filter(DeveloperWebhook.user_id == current_user.tenant_id).all()
     return [{"id": w.id, "url": w.url, "events": w.events, "active": w.active} for w in webhooks]
 
 
@@ -41,7 +41,7 @@ def index(db: Session = Depends(get_db), current_user=Depends(get_api_user)):
 def store(body: WebhookCreate, db: Session = Depends(get_db), current_user=Depends(get_api_user)):
     secret = secrets.token_hex(16)
     webhook = DeveloperWebhook(
-        user_id=current_user.id,
+        user_id=current_user.tenant_id,
         url=body.url,
         events=body.events,
         secret=secret,
@@ -55,13 +55,13 @@ def store(body: WebhookCreate, db: Session = Depends(get_db), current_user=Depen
 
 @router.get("/webhooks/{webhook_id}")
 def show(webhook_id: int, db: Session = Depends(get_db), current_user=Depends(get_api_user)):
-    w = _webhook_or_404(webhook_id, current_user.id, db)
+    w = _webhook_or_404(webhook_id, current_user.tenant_id, db)
     return {"id": w.id, "url": w.url, "events": w.events, "active": w.active}
 
 
 @router.put("/webhooks/{webhook_id}")
 def update(webhook_id: int, body: WebhookUpdate, db: Session = Depends(get_db), current_user=Depends(get_api_user)):
-    w = _webhook_or_404(webhook_id, current_user.id, db)
+    w = _webhook_or_404(webhook_id, current_user.tenant_id, db)
     for field, value in body.model_dump(exclude_none=True).items():
         setattr(w, field, value)
     db.commit()
@@ -71,6 +71,6 @@ def update(webhook_id: int, body: WebhookUpdate, db: Session = Depends(get_db), 
 
 @router.delete("/webhooks/{webhook_id}", status_code=204)
 def destroy(webhook_id: int, db: Session = Depends(get_db), current_user=Depends(get_api_user)):
-    w = _webhook_or_404(webhook_id, current_user.id, db)
+    w = _webhook_or_404(webhook_id, current_user.tenant_id, db)
     db.delete(w)
     db.commit()

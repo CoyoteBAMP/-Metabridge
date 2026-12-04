@@ -9,7 +9,7 @@ from app.models.conversation import Conversation
 from app.models.flow import Flow, FlowRule
 from app.models.message import Message
 from app.models.message_template import MessageTemplate
-from app.services import whatsapp, messenger, instagram, telegram, email_service, ai_assistant
+from app.services import whatsapp, messenger, instagram, telegram, email_service, ai_assistant, alerts
 from app.tasks import deliver_webhooks
 
 logger = logging.getLogger(__name__)
@@ -58,6 +58,7 @@ def evaluate(user_id: int, platform: str, conversation: Conversation, text: str,
 
 def _save_outbound(conversation: Conversation, text: str, result: dict, db: Session) -> Message:
     failed = bool(result.get("error"))
+    alerts.check_send_result(conversation.connected_account, result)
     msg_id = (
         (result.get("messages") or [{}])[0].get("id")
         or result.get("message_id")

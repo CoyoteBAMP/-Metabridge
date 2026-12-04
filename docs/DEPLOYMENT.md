@@ -86,16 +86,29 @@ cp .env.example .env
 |---|---|---|
 | `APP_NAME` | No | Nombre mostrado en el panel. Default `Metabridge`. |
 | `APP_URL` | **Sí** | URL pública completa donde queda servida la app (ej. `https://app.tuclienteweb.com`, **sin** slash final). Se usa para armar URLs de webhooks de Telegram, URLs públicas de archivos subidos, y como base URL documentada en `docs/API.md`. Debe ser HTTPS en QA/producción. |
-| `SECRET_KEY` | **Sí** | Firma las cookies de sesión (login del panel). Generar una distinta por entorno con `python -c "import secrets; print(secrets.token_hex(32))"`. Si se cambia, todas las sesiones activas se invalidan (los usuarios deben volver a loguear). |
+| `SECRET_KEY` | **Sí** | Firma las cookies de sesión (login del panel). Generar una distinta por entorno con `python -c "import secrets; print(secrets.token_hex(32))"`. Si se cambia, todas las sesiones activas se invalidan (los usuarios deben volver a loguear). Si `APP_URL` es `https://`, la app **no arranca** sin una `SECRET_KEY` propia de al menos 32 caracteres. |
+| `ENCRYPTION_KEY` | **Sí** en QA/producción | Clave con la que se cifran en la base los tokens y contraseñas de las cuentas conectadas. Generar con `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. **Guardarla en un lugar seguro y no perderla**: sin ella no se pueden leer los tokens guardados. Si no se define, se usa una clave derivada de `SECRET_KEY` (y lo ya cifrado con esa clave se sigue pudiendo leer después de agregar `ENCRYPTION_KEY`). |
+| `SESSION_COOKIE_SECURE` | No | `true` hace que la cookie de sesión solo viaje por HTTPS. Default: `true` si `APP_URL` es `https://`. En local, si `APP_URL` es un túnel https (ngrok) pero abres el panel en `http://localhost`, ponla en `false` o no vas a poder iniciar sesión. |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | **Sí** | Conexión a MySQL. |
 | `META_VERIFY_TOKEN` | **Sí** (si se usa WhatsApp/Messenger/Instagram) | Token que Meta usa para verificar el webhook al configurarlo en el App Dashboard. Cadena arbitraria propia, no la da Meta. |
+| `META_APP_SECRET` | **Sí** en QA/producción (si se usa WhatsApp/Messenger/Instagram) | App Secret de la app de Meta (App Dashboard → Configuración → Básica). Se usa para validar la firma `X-Hub-Signature-256` de cada webhook; los que no traen firma válida se rechazan con `403`. Si se deja vacío, la firma no se valida (solo para desarrollo local). |
+| `API_RATE_LIMIT_PER_MINUTE` | No | Máximo de peticiones por minuto por API key en `/api/v1/*`. Default `120`. |
+| `WEBHOOK_MAX_ATTEMPTS` | No | Intentos de entrega de cada webhook saliente. Default `3`. |
+| `WEBHOOK_RETRY_BASE_SECONDS` | No | Espera antes del primer reintento; se duplica en cada intento. Default `2`. |
+| `LOGIN_MAX_FAILED_ATTEMPTS` | No | Intentos fallidos de login por email antes de bloquearlo temporalmente. Por IP se permite el cuádruple (varias personas pueden compartir IP). Default `5`. |
+| `LOGIN_LOCKOUT_MINUTES` | No | Minutos que dura el bloqueo del login. Default `15`. |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_USE_SSL` | **Sí** en QA/producción | SMTP propio de Metabridge para los correos del sistema: recuperar contraseña, verificar correo, invitaciones al equipo y avisos. Default `MAIL_PORT=465` con `MAIL_USE_SSL=true`; con `MAIL_USE_SSL=false` usa STARTTLS (típicamente puerto 587). Sin `MAIL_HOST`/`MAIL_FROM` nadie podrá recuperar su contraseña (en desarrollo el contenido del correo se escribe en el log para poder probar). |
+| `APP_UTC_OFFSET_HOURS` | No | Hora local del negocio para contar "días" en el dashboard. Default `-6` (Ciudad de México, que ya no tiene horario de verano). |
+| `ALERT_COOLDOWN_SECONDS` | No | Mínimo de segundos entre dos avisos por correo del mismo webhook o de la misma cuenta. Default `3600`. |
+| `RATE_LIMIT_BACKEND` | No | `memory` (default) o `database`. Con varios workers usar `database` para que todos compartan los contadores de límites (API, login, recuperación de contraseña). |
+| `WEBHOOK_WORKERS` | No | Hilos que envían webhooks en segundo plano. Default `2`. |
 | `TELEGRAM_WEBHOOK_SECRET` | Sí (si se usa Telegram) | Secreto propio para validar que los webhooks de Telegram vienen de Telegram. |
 | `EMAIL_POLL_INTERVAL_SECONDS` | No | Cada cuántos segundos se revisan las cuentas de email conectadas (IMAP). Default `30`. |
 | `ANTHROPIC_API_KEY` | No | Si se deja vacía, el asistente de IA queda desactivado (el resto de la app funciona normal). Si se completa, habilita respuestas automáticas con Claude. Se obtiene en [console.anthropic.com](https://console.anthropic.com). |
 | `AI_DEFAULT_MODEL` | No | Default `claude-haiku-4-5-20251001`. Solo aplica si hay `ANTHROPIC_API_KEY`. |
 
 Notas:
-- `SECRET_KEY`, `META_VERIFY_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` y `DB_PASSWORD` deben ser **distintos entre QA y producción**.
+- `SECRET_KEY`, `META_VERIFY_TOKEN`, `META_APP_SECRET`, `TELEGRAM_WEBHOOK_SECRET` y `DB_PASSWORD` deben ser **distintos entre QA y producción**.
 - Las credenciales de cada cuenta de WhatsApp/Messenger/Instagram/Telegram/Email **no van en `.env`**: se cargan desde el panel (`/accounts`) y quedan guardadas en la base de datos (tabla `connected_accounts`). El `.env` solo trae la config global de la app.
 
 ## 6. Base de datos y migraciones
@@ -117,13 +130,35 @@ alembic upgrade head
 
 Esto crea todas las tablas (usuarios, cuentas conectadas, conversaciones, mensajes, plantillas, contactos, flujos, webhooks, etc.) — no hace falta ningún script de creación manual de tablas. Cada vez que se despliegue una nueva versión del código, correr `alembic upgrade head` antes de reiniciar el servidor si hay migraciones nuevas en `alembic/versions/`.
 
+Migraciones de la ronda de mejoras de noviembre 2026 (se aplican todas con el mismo `alembic upgrade head`):
+
+| Migración | Qué hace |
+|---|---|
+| `b8c9d0e1f2a3` | Guarda el evento de cada entrega de webhook (para poder reenviarla). |
+| `c9d0e1f2a3b4` | **Cifra los tokens y contraseñas de las cuentas conectadas.** Correrla con el mismo `.env` del servidor y con `ENCRYPTION_KEY` ya definida. |
+| `d0e1f2a3b4c5` | Verificación de correo y empresa del usuario (las cuentas existentes quedan verificadas). |
+| `e1f2a3b4c5d6` | Estados de conversación, no leídos y notas internas. |
+| `f2a3b4c5d6e7` | Equipos: dueño, administradores y agentes. |
+| `a3b4c5d6e7f8` | Estado compartido entre workers: candado de entregas, límites y turnos. |
+
 No existe seed/fixture de datos de ejemplo — el primer usuario se crea desde la pantalla de registro (`/register`) del propio panel.
 
 ## 7. Levantar el servidor
 
 ### ⚠️ Importante: un solo proceso/worker
 
-El poller de email y la resincronización de webhooks de Telegram al arrancar corren como un **hilo en memoria del proceso** (`app/main.py`, eventos `startup`). Si se levanta la app con más de un worker (`uvicorn --workers N` con N>1, o gunicorn con varios workers), **cada worker va a correr su propio poller**, duplicando el envío de mensajes de email y registrando el webhook de Telegram varias veces. Hay que desplegar con **un único worker** y escalar verticalmente (más CPU/RAM a esa instancia), no horizontalmente con múltiples workers del mismo proceso.
+**Recomendado hoy: un solo worker** (`--workers 1`) y escalar verticalmente (más CPU/RAM). Un worker atiende sin problema muchas pestañas abiertas: las conexiones de tiempo real del inbox no ocupan hilos ni conexiones a la base.
+
+Qué pasa si se levantan varios workers (`uvicorn --workers N` o gunicorn):
+
+| Pieza | Con varios workers |
+|---|---|
+| Envío de webhooks | Seguro: cada entrega la toma un solo proceso (candado en la base). |
+| Lector de correos (IMAP) | Seguro: solo lee el proceso que tiene el turno (tabla `app_locks`); si se cae, otro lo toma. |
+| Límites de peticiones y de login | Seguro solo con `RATE_LIMIT_BACKEND=database`; con `memory` cada worker cuenta por su lado. |
+| **Tiempo real del inbox (SSE)** | **No funciona bien**: un mensaje que entra por el worker A no se ve en vivo en una pestaña conectada al worker B (aparece al recargar). Para varios workers hace falta un bus de eventos compartido como Redis, que todavía no está implementado. |
+| Monitor de webhooks (`/monitor`) | Cada worker muestra solo los eventos que él recibió. |
+| Re-registro del webhook de Telegram al arrancar | Lo hace cada worker; es inofensivo (Telegram se queda con el último). |
 
 ### Desarrollo
 
@@ -191,7 +226,12 @@ server {
 
 ## 9. Almacenamiento de archivos subidos
 
-Los archivos multimedia (enviados desde el panel o recibidos por email) se guardan en disco local en `static/uploads/in/` y `static/uploads/out/`, relativos al directorio de trabajo del proceso. Estas carpetas:
+Los archivos multimedia se guardan en disco local, relativos al directorio de trabajo del proceso:
+
+- **Recibidos de los clientes** (fotos, audios, documentos): `storage/media/in/`. Son **privados**: no se sirven por `/static`; solo salen por `/inbox/media/{id}`, que revisa que el mensaje sea del usuario. Si quedaron archivos viejos en `static/uploads/in/`, la app los mueve aquí al arrancar.
+- **Enviados desde el panel**: `static/uploads/out/`. Son públicos (WhatsApp, Telegram, etc. los descargan por URL) con nombres aleatorios imposibles de adivinar.
+
+Estas carpetas:
 
 - Se crean solas en el primer uso (no hace falta crearlas a mano).
 - Deben estar en **disco persistente**, no en almacenamiento efímero — si el hosting reinicia/recrea el contenedor o instancia sin disco persistente, se pierden los archivos ya enviados/recibidos y los links rotos quedan en el historial de mensajes.
@@ -219,8 +259,11 @@ Recomendado mantener completamente separados entre QA y producción:
 
 ## 12. Checklist post-despliegue
 
-- [ ] `alembic upgrade head` corrió sin errores.
+- [ ] `alembic upgrade head` corrió sin errores (incluye la migración que cifra los tokens ya guardados: correrla con el mismo `.env` del servidor, con `ENCRYPTION_KEY` ya definida).
+- [ ] La carpeta `storage/` (archivos recibidos de los clientes, privados) está en un disco persistente y entra en los respaldos. Al arrancar, la app mueve ahí los archivos que hubieran quedado en `static/uploads/in`.
 - [ ] El servicio quedó arriba con **un solo worker** (`systemctl status metabridge` o equivalente).
+- [ ] Probar "¿La olvidaste?" en el login con un correo real: debe llegar el enlace (confirma que `MAIL_*` está bien).
+- [ ] `{APP_URL}/health` responde `{"status": "ok", "database": "ok", ...}` (si la base no responde, devuelve `503`; sirve para el monitor o el balanceador).
 - [ ] `{APP_URL}/docs` carga (Swagger UI) — confirma que el proceso responde detrás del proxy con HTTPS.
 - [ ] Se puede crear un usuario en `/register` y hacer login.
 - [ ] Al menos una cuenta conectada de prueba (Telegram es la más rápida) responde end-to-end: mensaje entrante llega a `/inbox`, respuesta sale de vuelta.

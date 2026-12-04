@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Guía de pruebas de Metabridge</title>
+<style>
+  @page { size: Letter; margin: 18mm 16mm 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.2pt; line-height: 1.45; color: #1e293b; margin: 0; }
+  h1 { font-size: 26pt; margin: 0 0 6px; color: #0f172a; letter-spacing: -0.5px; }
+  h2 { font-size: 16pt; color: #312e81; margin: 26px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #c7d2fe; page-break-after: avoid; }
+  h3 { font-size: 12pt; color: #0f172a; margin: 18px 0 6px; page-break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 12px 0 4px; color: #334155; page-break-after: avoid; }
+  p { margin: 4px 0 8px; }
+  ul, ol { margin: 4px 0 8px; padding-left: 20px; }
+  li { margin: 2px 0; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9pt; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 3px; padding: 0 3px; }
+  pre { font-family: Consolas, monospace; font-size: 8.6pt; background: #0f172a; color: #e2e8f0; padding: 8px 10px; border-radius: 5px; white-space: pre-wrap; page-break-inside: avoid; margin: 6px 0 10px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9.2pt; }
+  th { background: #eef2ff; color: #312e81; text-align: left; padding: 5px 6px; border: 1px solid #c7d2fe; }
+  td { padding: 5px 6px; border: 1px solid #e2e8f0; vertical-align: top; }
+  tr { page-break-inside: avoid; }
+  td.id { width: 46px; font-weight: 700; color: #4338ca; white-space: nowrap; }
+  td.ok { width: 30px; text-align: center; font-size: 13pt; color: #94a3b8; }
+  td.res { width: 36%; }
+  .tests th:last-child { width: 30px; text-align: center; }
+  .note { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 7px 10px; margin: 8px 0 12px; border-radius: 0 4px 4px 0; page-break-inside: avoid; }
+  .warn { background: #fef2f2; border-left: 4px solid #ef4444; padding: 7px 10px; margin: 8px 0 12px; border-radius: 0 4px 4px 0; page-break-inside: avoid; }
+  .tip { background: #ecfdf5; border-left: 4px solid #10b981; padding: 7px 10px; margin: 8px 0 12px; border-radius: 0 4px 4px 0; page-break-inside: avoid; }
+  .cover { height: 230mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .logo { width: 58px; height: 58px; border-radius: 14px; background: #4f46e5; color: #fff; font-size: 30pt; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-bottom: 18px; }
+  .cover .sub { font-size: 13pt; color: #475569; margin-bottom: 28px; }
+  .cover .meta { font-size: 10pt; color: #64748b; }
+  .toc { columns: 2; column-gap: 28px; font-size: 10pt; }
+  .toc div { margin: 2px 0; break-inside: avoid; }
+  .break { page-break-before: always; }
+  .kbd { font-family: Consolas, monospace; font-size: 8.8pt; border: 1px solid #cbd5e1; border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; background: #fff; }
+  .small { font-size: 9pt; color: #475569; }
+  .grid { width: 100%; }
+  .grid td, .grid th { text-align: center; }
+  .grid td:first-child, .grid th:first-child { text-align: left; }
+</style>
+</head>
+<body>
+
+<!-- ============================== PORTADA ============================== -->
+<section class="cover">
+  <div class="logo">M</div>
+  <h1>Guía de pruebas de Metabridge</h1>
+  <div class="sub">Cómo probar todo lo que hace el sistema: el panel, WhatsApp, Messenger, Instagram, Telegram, correo, automatizaciones, API, webhooks y la integración con TUIN.</div>
+  <div class="meta">
+    Versión del sistema: ronda de mejoras de noviembre 2026 (migración <code>a3b4c5d6e7f8</code>)<br>
+    Fecha: 25 de noviembre de 2026<br>
+    Cada prueba tiene un identificador (por ejemplo <b>W-03</b>), los pasos, el resultado esperado y una casilla <b>☐</b> para marcarla al imprimir.
+  </div>
+</section>
+
+<!-- ============================== ÍNDICE ============================== -->
+<section class="break">
+<h2>Contenido</h2>
+<div class="toc">
+  <div>1. Antes de empezar</div>
+  <div>2. Cómo usar esta guía</div>
+  <div>3. Panel: acceso y cuenta (P)</div>
+  <div>4. Panel: dashboard y apariencia (D)</div>
+  <div>5. Pruebas comunes a todas las plataformas</div>
+  <div>6. WhatsApp (W)</div>
+  <div>7. Messenger (M)</div>
+  <div>8. Instagram (I)</div>
+  <div>9. Telegram (T)</div>
+  <div>10. Correo electrónico (E)</div>
+  <div>11. Inbox: organizar conversaciones (C)</div>
+  <div>12. Plantillas y respuestas rápidas (R)</div>
+  <div>13. Contactos / CRM (K)</div>
+  <div>14. Flujos automáticos (F)</div>
+  <div>15. Asistente de IA (IA)</div>
+  <div>16. Equipo y roles (Q)</div>
+  <div>17. API pública (A)</div>
+  <div>18. Webhooks salientes (H)</div>
+  <div>19. Integración con TUIN (U)</div>
+  <div>20. Seguridad (S)</div>
+  <div>21. Herramientas de diagnóstico</div>
+  <div>22. Solución de problemas</div>
+  <div>23. Hoja de resultados</div>
+</div>
+
+<!-- ============================== 1 ============================== -->
+<h2>1. Antes de empezar</h2>
+
+<h3>1.1 Lo que necesitas</h3>
+<ul>
+  <li><b>El servidor corriendo</b>: en la carpeta <code>metabridge-fastapi</code>, <code>python main.py</code>. El panel se abre en <code>http://localhost:8000</code>.</li>
+  <li><b>ngrok corriendo</b> (o cualquier túnel HTTPS). WhatsApp, Messenger, Instagram y Telegram necesitan una URL pública con HTTPS para mandarte los mensajes. El correo no lo necesita.</li>
+  <li><b>Tu usuario del panel</b> (dueño de la cuenta).</li>
+  <li><b>Un celular o cuenta "cliente"</b> para escribirle al sistema: un WhatsApp distinto al número conectado, otro perfil de Facebook/Instagram, otra cuenta de Telegram y otro correo.</li>
+  <li><b>Postman</b> (opcional) para la API: la colección está en <code>docs/metabridge.postman_collection.json</code>.</li>
+  <li><b>webhook.site</b> (opcional) para ver los webhooks salientes sin tener un sistema receptor.</li>
+</ul>
+
+<h3>1.2 El túnel y la variable APP_URL</h3>
+<p>La URL gratuita de ngrok cambia cada vez que lo reinicias. Cada vez que cambie:</p>
+<ol>
+  <li>Inicia ngrok: <code>ngrok http 8000</code> y copia la URL <code>https://...ngrok-free.app</code>.</li>
+  <li>Ponla en el <code>.env</code> como <code>APP_URL=https://...ngrok-free.app</code> (una sola vez en el archivo).</li>
+  <li>Reinicia el servidor (<span class="kbd">Ctrl</span>+<span class="kbd">C</span> y <code>python main.py</code>). Al arrancar, Metabridge vuelve a registrar solo los bots de Telegram con la URL nueva.</li>
+  <li>En <b>Meta for Developers</b>, actualiza la URL del webhook a <code>{APP_URL}/api/webhook/meta</code> (WhatsApp, Messenger e Instagram usan la misma).</li>
+</ol>
+<div class="note"><b>Si abres el panel en <code>http://localhost:8000</code> y APP_URL es https</b>, necesitas <code>SESSION_COOKIE_SECURE=false</code> en el <code>.env</code>; si no, el login falla con error de CSRF.</div>
+
+<h3>1.3 Revisión rápida de que todo arranca</h3>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">0-01</td><td>Abre <code>http://localhost:8000/health</code>.</td><td class="res">Responde <code>{"status":"ok","database":"ok","webhook_queue":0}</code>.</td><td class="ok">☐</td></tr>
+<tr><td class="id">0-02</td><td>Abre <code>{APP_URL}/health</code> (la URL de ngrok) desde el celular con datos móviles.</td><td class="res">La misma respuesta. Confirma que el túnel llega a tu máquina.</td><td class="ok">☐</td></tr>
+<tr><td class="id">0-03</td><td>Entra al panel → menú <b>Guía setup</b>.</td><td class="res">Muestra tu URL de webhook, el verify token y el estado de configuración de cada plataforma.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 2 ============================== -->
+<h2>2. Cómo usar esta guía</h2>
+<ul>
+  <li>Sigue el orden: primero el panel (secciones 3 y 4), luego conecta y prueba cada plataforma (5 a 10), y al final las funciones que dependen de tener mensajes: inbox, plantillas, flujos, IA, API y webhooks.</li>
+  <li>La <b>sección 5</b> tiene las pruebas que se repiten en todas las plataformas. Cada plataforma (6 a 10) indica cuáles aplican y agrega las suyas.</li>
+  <li>Si algo no sale como dice "Resultado esperado", anota el ID, qué pasó y la hora, y revisa el <b>Monitor</b> (sección 21) antes de reportarlo.</li>
+  <li>La <b>sección 23</b> es una hoja de resultados para llenar a mano.</li>
+</ul>
+
+<!-- ============================== 3 ============================== -->
+<h2 class="break">3. Panel: acceso y cuenta (P)</h2>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">P-01</td><td>Abre <code>http://localhost:8000</code>.</td><td class="res">Te lleva a <b>Iniciar sesión</b>. La pestaña del navegador muestra el ícono "M".</td><td class="ok">☐</td></tr>
+<tr><td class="id">P-02</td><td>Entra con un correo correcto y una contraseña incorrecta.</td><td class="res">"Credenciales incorrectas." No entra.</td><td class="ok">☐</td></tr>
+<tr><td class="id">P-03</td><td>Repite P-02 cinco veces seguidas con el mismo correo; al sexto intento usa la contraseña correcta.</td><td class="res">Al sexto intento: "Demasiados intentos fallidos. Intenta de nuevo en N minutos." El bloqueo dura 15 minutos. Otro correo sí puede entrar.</td><td class="ok">☐</td></tr>
+<tr><td class="id">P-04</td><td>Entra con tus datos correctos.</td><td class="res">Llega al <b>Dashboard</b> con "Hola, {tu nombre}".</td><td class="ok">☐</td></tr>
+<tr><td class="id">P-05</td><td>Cierra sesión (abajo a la izquierda) → <b>Crear cuenta gratis</b>. Registra una cuenta nueva con nombre, empresa, un correo real tuyo y contraseña.</td><td class="res">Entra al dashboard con la bienvenida "¡Tu cuenta está lista!" y un aviso amarillo "Confirma tu correo…". Llega un correo "Confirma tu correo en Metabridge".</td><td class="ok">☐</td></tr>
+<tr><td class="id">P-06</td><td>Abre el enlace del correo de P-05.</td><td class="res">"Tu correo quedó verificado." El aviso amarillo desaparece.</td><td class="ok">☐</td></tr>
+<tr><td class="id">P-07</td><td>En el aviso amarillo de otra cuenta sin verificar, pulsa <b>Reenviar enlace</b> 4 veces.</td><td class="res">Las primeras 3 dicen "Te enviamos el enlace…"; la cuarta "Ya te enviamos varios enlaces; espera unos minutos."</td><td class="ok">☐</td></tr>
+<tr><td class="id">P-08</td><td>Registro con contraseñas distintas, o de menos de 8 caracteres, o con un correo ya registrado.</td><td class="res">Mensaje de error claro en cada caso; no se crea la cuenta.</td><td class="ok">☐</td></tr>
+<tr><td class="id">P-09</td><td>Cierra sesión → <b>¿La olvidaste?</b> → escribe tu correo → <b>Enviar enlace</b>.</td><td class="res">"Si hay una cuenta con ese correo, te enviamos un enlace…". Llega el correo "Recupera tu contraseña".</td><td class="ok">☐</td></tr>
+<tr><td class="id">P-10</td><td>Abre el enlace, escribe una contraseña nueva dos veces y guarda. Entra con la nueva.</td><td class="res">"Listo, tu contraseña cambió." Entras con la nueva; la anterior ya no sirve.</td><td class="ok">☐</td></tr>
+<tr><td class="id">P-11</td><td>Vuelve a abrir el mismo enlace de P-10.</td><td class="res">"El enlace ya no sirve" (solo se puede usar una vez; también vence en 1 hora).</td><td class="ok">☐</td></tr>
+<tr><td class="id">P-12</td><td>En "¿La olvidaste?" escribe un correo que no esté registrado.</td><td class="res">Aparece el mismo mensaje que en P-09 (no revela si el correo existe) y no llega ningún correo.</td><td class="ok">☐</td></tr>
+<tr><td class="id">P-13</td><td>Menú <b>API Key</b> → <b>Mostrar</b> → <b>Copiar</b>.</td><td class="res">Se ve tu clave <code>mb_live_…</code> y se copia. Guárdala para la sección 17.</td><td class="ok">☐</td></tr>
+</table>
+<div class="note">Si el correo no llega: revisa spam, y que el <code>.env</code> tenga <code>MAIL_HOST</code>, <code>MAIL_USERNAME</code>, <code>MAIL_PASSWORD</code> y <b><code>MAIL_FROM</code></b>. Los errores de envío salen en la terminal del servidor como <code>[mailer]</code>.</div>
+
+<!-- ============================== 4 ============================== -->
+<h2>4. Panel: dashboard y apariencia (D)</h2>
+<p>Estas pruebas tienen más sentido cuando ya hay mensajes; puedes hacerlas ahora y repetirlas al final.</p>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">D-01</td><td>En el Dashboard, cambia entre <b>7 días</b>, <b>14 días</b> y <b>30 días</b>.</td><td class="res">Cambian el subtítulo, el gráfico y los números de "Mensajes recibidos" y "Tiempo de respuesta".</td><td class="ok">☐</td></tr>
+<tr><td class="id">D-02</td><td>Pasa el mouse sobre una barra del gráfico "Mensajes por día". Luego navega con <span class="kbd">Tab</span> hasta el gráfico.</td><td class="res">Aparece un recuadro con el día, recibidos y enviados. Con teclado también aparece.</td><td class="ok">☐</td></tr>
+<tr><td class="id">D-03</td><td>Abre "Ver como tabla" debajo del gráfico.</td><td class="res">Tabla con los mismos números por día.</td><td class="ok">☐</td></tr>
+<tr><td class="id">D-04</td><td>Compara "Mensajes sin leer" con el Inbox y "Recibidos por plataforma" con los mensajes que enviaste en tus pruebas.</td><td class="res">Los números coinciden. Los días se cuentan en hora de México (un mensaje de las 11 pm cuenta ese día, no el siguiente).</td><td class="ok">☐</td></tr>
+<tr><td class="id">D-05</td><td>Pulsa <b>Modo oscuro</b> (abajo en el menú). Recorre Dashboard, Inbox, una conversación, Contactos, Cuentas y Webhooks. Recarga la página.</td><td class="res">Todo legible en oscuro (textos, separadores, burbujas del chat, gráfico). Al recargar se mantiene el modo elegido.</td><td class="ok">☐</td></tr>
+<tr><td class="id">D-06</td><td>Presiona <span class="kbd">F12</span> → <span class="kbd">Ctrl</span>+<span class="kbd">Shift</span>+<span class="kbd">M</span> → elige un teléfono. Recorre las mismas pantallas y abre el menú con el botón ☰.</td><td class="res">Nada se sale de la pantalla horizontalmente; el encabezado de la conversación muestra el nombre completo y los controles en una segunda fila.</td><td class="ok">☐</td></tr>
+<tr><td class="id">D-07</td><td>Usa solo el teclado: <span class="kbd">Tab</span> desde que carga la página.</td><td class="res">El primer elemento es "Saltar al contenido"; todo lo que se puede pulsar muestra un contorno de foco visible.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 5 ============================== -->
+<h2 class="break">5. Pruebas comunes a todas las plataformas</h2>
+<p>Haz este bloque con <b>cada</b> plataforma después de conectarla. Usa el código de la plataforma como prefijo: por ejemplo, la prueba G-03 en WhatsApp se anota como <b>W-G03</b>. Las secciones 6 a 10 indican qué pruebas no aplican.</p>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">G-01</td><td>Desde la cuenta "cliente", escribe un texto: <i>"Hola, prueba 1"</i>. Ten el Inbox abierto.</td><td class="res">En pocos segundos (correo: hasta 30 s) aparece arriba en el Inbox, con un aviso flotante arriba a la derecha y un contador azul "1".</td><td class="ok">☐</td></tr>
+<tr><td class="id">G-02</td><td>Revisa el Dashboard y Contactos.</td><td class="res">"Mensajes sin leer" subió. En Contactos aparece el cliente como nuevo contacto (etapa <i>Lead</i>).</td><td class="ok">☐</td></tr>
+<tr><td class="id">G-03</td><td>Abre la conversación.</td><td class="res">Se ven los mensajes con separadores por día; el contador de no leídos desaparece de esa conversación.</td><td class="ok">☐</td></tr>
+<tr><td class="id">G-04</td><td>Responde un texto desde el panel: escribe y presiona <span class="kbd">Enter</span>.</td><td class="res">El mensaje sale en una burbuja a la derecha y le llega al cliente. <span class="kbd">Shift</span>+<span class="kbd">Enter</span> hace salto de línea sin enviar.</td><td class="ok">☐</td></tr>
+<tr><td class="id">G-05</td><td>Desde el cliente manda una <b>imagen</b> con texto.</td><td class="res">La imagen se ve en la conversación con su texto debajo.</td><td class="ok">☐</td></tr>
+<tr><td class="id">G-06</td><td>Desde el cliente manda una <b>nota de voz o audio</b> y un <b>video</b>.</td><td class="res">Aparecen reproductores de audio y video que funcionan.</td><td class="ok">☐</td></tr>
+<tr><td class="id">G-07</td><td>Desde el panel, con el clip 📎, envía una imagen (luego un video y un audio). Máximo 20 MB.</td><td class="res">Se ve el nombre del archivo antes de enviar; al enviar le llega al cliente.</td><td class="ok">☐</td></tr>
+<tr><td class="id">G-08</td><td>Desde el panel, pulsa el micrófono, habla unos segundos y detén la grabación.</td><td class="res">Se envía como nota de voz y el cliente la puede reproducir. (El navegador pide permiso de micrófono; en http solo funciona en <code>localhost</code>).</td><td class="ok">☐</td></tr>
+<tr><td class="id">G-09</td><td>En un mensaje del cliente pulsa <b>Responder</b>, escribe y envía.</td><td class="res">Aparece "↩ Respondiendo a…" antes de enviar; en el panel la respuesta muestra la cita. En la app del cliente se ve como respuesta citada (no aplica en correo).</td><td class="ok">☐</td></tr>
+<tr><td class="id">G-10</td><td>Escribe desde el cliente teniendo el panel abierto en otra pestaña en una conversación distinta.</td><td class="res">El aviso flotante aparece en esa pestaña también; en la barra lateral de conversaciones sube el contador.</td><td class="ok">☐</td></tr>
+<tr><td class="id">G-11</td><td>En <b>Cuentas</b>, pulsa <b>Desactivar</b> en la cuenta y escribe desde el cliente. Luego <b>Activar</b>.</td><td class="res">Mientras está desactivada, el mensaje no entra (el Monitor lo muestra como cuenta no encontrada). Al activar, los siguientes sí entran.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 6 ============================== -->
+<h2 class="break">6. WhatsApp (W)</h2>
+<h3>6.1 Requisitos</h3>
+<ul>
+  <li>Una app de tipo <b>Negocio</b> en <code>developers.facebook.com</code> con el producto <b>WhatsApp</b>.</li>
+  <li>El <b>Phone number ID</b> y un <b>Access token</b> (el temporal dura 24 horas; para pruebas largas genera uno permanente desde Configuración de la empresa → Usuarios del sistema).</li>
+  <li>Con el <b>número de prueba</b> de Meta solo puedes escribir a números que agregues como destinatarios en "API Setup" (hasta 5).</li>
+</ul>
+<h3>6.2 Conectar</h3>
+<ol>
+  <li>En Meta: WhatsApp → Configuración → <b>Webhooks</b>. URL: <code>{APP_URL}/api/webhook/meta</code>. Verify token: el valor de <code>META_VERIFY_TOKEN</code> de tu <code>.env</code>. Pulsa <b>Verificar y guardar</b>.</li>
+  <li>Suscríbete al campo <b>messages</b>. Si vas a contestar también desde la app de WhatsApp Business en el celular (modo coexistencia), suscríbete además a <b>smb_message_echoes</b>.</li>
+  <li>En Metabridge: <b>Cuentas</b> → <b>Conectar cuenta</b> → WhatsApp. Llena: nombre de la cuenta, ID de cuenta de plataforma (el ID de la WABA), <b>Phone Number ID</b> y <b>Access Token de Meta</b>. Guarda.</li>
+</ol>
+<h3>6.3 Pruebas</h3>
+<p>Aplican todas las de la sección 5 (G-01 a G-11). Además:</p>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">W-01</td><td>En Meta, al pulsar "Verificar y guardar" el webhook.</td><td class="res">Meta lo acepta. En el <b>Monitor</b> aparece un evento <i>verify</i> con estado <i>ok</i>.</td><td class="ok">☐</td></tr>
+<tr><td class="id">W-02</td><td>Responde desde el panel y observa la hora debajo de tu burbuja mientras el cliente abre WhatsApp y lee el mensaje.</td><td class="res">El estado cambia en vivo: <i>· enviado</i> → <i>· entregado</i> → <i>· leído</i>.</td><td class="ok">☐</td></tr>
+<tr><td class="id">W-03</td><td>Escribe a un cliente que no te ha escrito en más de 24 horas (o a un número que nunca te escribió).</td><td class="res">El mensaje queda marcado <i>· falló</i> con el texto del error de Meta debajo (regla de la ventana de 24 horas de WhatsApp). Es el comportamiento esperado, no un fallo del sistema.</td><td class="ok">☐</td></tr>
+<tr><td class="id">W-04</td><td>Si usas coexistencia: contesta desde la app de WhatsApp Business del celular.</td><td class="res">Tu respuesta aparece también en el panel como mensaje enviado.</td><td class="ok">☐</td></tr>
+<tr><td class="id">W-05</td><td>Cambia el Access Token de la cuenta por uno inválido (Cuentas → Editar) y responde desde el panel.</td><td class="res">El mensaje falla y te llega un correo "Tu cuenta de WhatsApp necesita volver a conectarse" (máximo uno por hora por cuenta). Vuelve a poner el token correcto.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 7 ============================== -->
+<h2>7. Messenger (M)</h2>
+<h3>7.1 Requisitos</h3>
+<ul>
+  <li>Una <b>página de Facebook</b> y la app de Meta con el producto <b>Messenger</b>, con la página vinculada.</li>
+  <li>El <b>Access token de la página</b> y el <b>ID de la página</b>.</li>
+  <li>Mientras la app esté en modo desarrollo, solo las personas con rol en la app (administradores, desarrolladores, testers) pueden escribirle a la página y recibir respuestas.</li>
+</ul>
+<h3>7.2 Conectar</h3>
+<ol>
+  <li>En Meta: Messenger → Configuración de webhooks. URL: <code>{APP_URL}/api/webhook/meta</code>. Verify token: <code>META_VERIFY_TOKEN</code>.</li>
+  <li>Suscribe la página a: <b>messages</b>, <b>messaging_postbacks</b>, <b>message_deliveries</b>, <b>message_reads</b>.</li>
+  <li>En Metabridge: Cuentas → Conectar cuenta → <b>Messenger</b>. Nombre, ID de página (va en "ID de cuenta de plataforma") y Access Token. Guarda.</li>
+</ol>
+<h3>7.3 Pruebas</h3>
+<p>Aplican G-01 a G-11. Diferencias:</p>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">M-01</td><td>Escribe a la página desde Messenger con un perfil que tenga rol en la app.</td><td class="res">Entra al Inbox con la etiqueta <i>Messenger</i> y con el <b>nombre</b> de la persona (Meta no lo manda en el webhook; Metabridge lo pide aparte con el token de la página la primera vez).</td><td class="ok">☐</td></tr>
+<tr><td class="id">M-02</td><td>Abre el <b>Monitor</b> después de que el cliente lea tu respuesta.</td><td class="res">Aparecen eventos "ignorados" de tipo <i>leído</i> o <i>entrega</i>. Es normal: en Messenger esos avisos no cambian el estado del mensaje (solo WhatsApp lo hace).</td><td class="ok">☐</td></tr>
+<tr><td class="id">M-03</td><td>Escribe con un perfil <b>sin</b> rol en la app (app en modo desarrollo).</td><td class="res">No llega al sistema. Es una restricción de Meta; para clientes reales la app debe pasar la revisión de Meta.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 8 ============================== -->
+<h2 class="break">8. Instagram (I)</h2>
+<h3>8.1 Requisitos</h3>
+<ul>
+  <li>Cuenta de Instagram <b>profesional</b> (Empresa o Creador) vinculada a una página de Facebook.</li>
+  <li>Producto <b>Instagram</b> en la app de Meta; Access Token con permisos <code>instagram_basic</code> e <code>instagram_manage_messages</code>; el ID de la cuenta de Instagram Business.</li>
+  <li>En la app de Instagram: Configuración → Mensajes → <b>Permitir acceso a los mensajes</b> (herramientas conectadas).</li>
+  <li>Igual que Messenger: en modo desarrollo solo escriben perfiles con rol en la app.</li>
+  <li><b>El token de Instagram</b> (empieza con <code>IGAA</code>) se genera en tu app → Instagram → "Configuración de la API con el inicio de sesión de Instagram" → Generar token. <b>Vence a los 60 días</b>: si los envíos fallan con "Error validating access token: Session has expired", genera uno nuevo y pégalo en Cuentas → Editar.</li>
+</ul>
+<h3>8.2 Conectar</h3>
+<ol>
+  <li>En Meta: misma URL de webhook que Messenger (<code>{APP_URL}/api/webhook/meta</code>) y mismo verify token. Suscríbete a <b>messages</b> dentro del producto Instagram.</li>
+  <li>En Metabridge: Cuentas → Conectar cuenta → <b>Instagram</b>. Nombre, ID de la cuenta y Access Token.</li>
+</ol>
+<h3>8.3 Pruebas</h3>
+<p>Aplican G-01 a G-11, <b>excepto G-09</b>: Instagram no permite responder citando por API (Meta rechaza la cita); la respuesta se envía normal. Además:</p>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">I-01</td><td>Manda un DM desde otro perfil de Instagram.</td><td class="res">Entra al Inbox con la etiqueta <i>Instagram</i>, el logo de Instagram en el avatar y el <b>nombre</b> de la persona (o su <code>@usuario</code> si no tiene nombre).</td><td class="ok">☐</td></tr>
+<tr><td class="id">I-02</td><td>Reacciona con un emoji a un mensaje.</td><td class="res">No crea un mensaje nuevo; en el Monitor aparece como reacción ignorada.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 9 ============================== -->
+<h2>9. Telegram (T)</h2>
+<h3>9.1 Requisitos y conexión</h3>
+<ol>
+  <li>En Telegram busca <b>@BotFather</b>, escribe <code>/newbot</code> y sigue los pasos. Te da un token tipo <code>123456:ABC-def…</code>.</li>
+  <li>En Metabridge: Cuentas → Conectar cuenta → <b>Telegram</b>. Ponle nombre y pega el token. No hace falta ID; Metabridge lo obtiene y <b>registra el webhook solo</b>.</li>
+</ol>
+<div class="note">El token del bot es como una contraseña: quien lo tenga controla el bot. Si se llega a ver en un log o un chat, revócalo con <code>/revoke</code> en @BotFather y actualízalo en Cuentas → Editar.</div>
+<h3>9.2 Pruebas</h3>
+<p>Aplican G-01 a G-11. Además:</p>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">T-01</td><td>Al guardar la cuenta, revisa el Monitor.</td><td class="res">Evento <i>setWebhook a {APP_URL}/api/webhook/telegram/{id}: ok</i>.</td><td class="ok">☐</td></tr>
+<tr><td class="id">T-02</td><td>Pon un token inválido al conectar una cuenta nueva.</td><td class="res">"No se pudo validar el bot: …" y no se guarda.</td><td class="ok">☐</td></tr>
+<tr><td class="id">T-03</td><td>Busca tu bot, pulsa <b>Iniciar</b> y manda un <b>documento</b> (PDF).</td><td class="res">Aparece en el chat como "📎 Document".</td><td class="ok">☐</td></tr>
+<tr><td class="id">T-04</td><td>Cambia la URL de ngrok (sección 1.2), reinicia el servidor y escríbele al bot.</td><td class="res">Sigue funcionando sin tocar nada en Telegram (al arrancar se re-registra el webhook).</td><td class="ok">☐</td></tr>
+<tr><td class="id">T-05</td><td>Edita un mensaje ya enviado desde Telegram.</td><td class="res">No crea un mensaje nuevo (el Monitor lo muestra como ignorado).</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 10 ============================== -->
+<h2 class="break">10. Correo electrónico (E)</h2>
+<h3>10.1 Requisitos y conexión</h3>
+<ol>
+  <li>Activa IMAP en tu proveedor (Gmail: Configuración → Reenvío y POP/IMAP → habilitar IMAP).</li>
+  <li>Genera una <b>contraseña de aplicación</b> (Gmail: Cuenta de Google → Seguridad → Contraseñas de aplicaciones). Con la contraseña normal no funciona.</li>
+  <li>En Metabridge: Cuentas → Conectar cuenta → <b>Email</b>. Llena: nombre, correo, contraseña de aplicación, y servidores:
+    <ul><li>Gmail: SMTP <code>smtp.gmail.com</code> puerto <code>465</code>, IMAP <code>imap.gmail.com</code> puerto <code>993</code>.</li>
+        <li>Outlook: SMTP <code>smtp.office365.com</code> puerto <code>587</code>, IMAP <code>outlook.office365.com</code> puerto <code>993</code>.</li></ul></li>
+  <li>No hay webhooks: Metabridge revisa la bandeja cada <b>30 segundos</b> (<code>EMAIL_POLL_INTERVAL_SECONDS</code>).</li>
+</ol>
+<h3>10.2 Pruebas</h3>
+<p>Aplican G-01 a G-07, G-10 y G-11 (en G-01 espera hasta 30 segundos). <b>No aplican</b> G-08 como nota de voz (se envía como archivo adjunto) ni G-09 (el correo no tiene respuesta citada).</p>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">E-01</td><td>Desde otro correo, envía un correo con asunto y texto a la cuenta conectada.</td><td class="res">Dentro de 30 segundos aparece en el Inbox con la etiqueta <i>Email</i>.</td><td class="ok">☐</td></tr>
+<tr><td class="id">E-02</td><td>Envía un correo con una <b>imagen adjunta</b>.</td><td class="res">El adjunto se ve en la conversación.</td><td class="ok">☐</td></tr>
+<tr><td class="id">E-03</td><td>Responde desde el panel.</td><td class="res">El cliente recibe un correo desde la cuenta conectada.</td><td class="ok">☐</td></tr>
+<tr><td class="id">E-04</td><td>Desde Gmail (la cuenta conectada), envía tú un correo al cliente sin usar el panel.</td><td class="res">Aparece en el panel como mensaje enviado (se lee también la carpeta de enviados).</td><td class="ok">☐</td></tr>
+<tr><td class="id">E-05</td><td>Cambia la contraseña de aplicación por una incorrecta (Cuentas → Editar) y responde desde el panel.</td><td class="res">El envío falla y llega el aviso por correo "Tu cuenta de Email necesita volver a conectarse". Restaura la contraseña correcta.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 11 ============================== -->
+<h2 class="break">11. Inbox: organizar conversaciones (C)</h2>
+<p>Hazlo cuando ya tengas conversaciones de dos o más plataformas.</p>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">C-01</td><td>En el Inbox, busca por nombre del cliente, por parte de su teléfono y por una palabra que escribió.</td><td class="res">Las tres búsquedas encuentran la conversación correcta.</td><td class="ok">☐</td></tr>
+<tr><td class="id">C-02</td><td>Usa el selector de plataforma.</td><td class="res">Solo se ven conversaciones de esa plataforma (el selector aparece si tienes más de una conectada).</td><td class="ok">☐</td></tr>
+<tr><td class="id">C-03</td><td>Marca <b>Solo sin leer</b>.</td><td class="res">Solo quedan las conversaciones con contador azul. Arriba a la derecha dice "N sin leer".</td><td class="ok">☐</td></tr>
+<tr><td class="id">C-04</td><td>Abre una conversación y cambia el estado a <b>Pendiente</b>. Vuelve al Inbox.</td><td class="res">Aparece con la etiqueta "PENDIENTE"; está en las pestañas <i>Activas</i> y <i>Pendientes</i>.</td><td class="ok">☐</td></tr>
+<tr><td class="id">C-05</td><td>Cámbiala a <b>Cerrada</b>.</td><td class="res">Mensaje "Conversación cerrada…". Ya no sale en <i>Activas</i>; sí en <i>Cerradas</i> y <i>Todas</i>. Los números de las pestañas se actualizan.</td><td class="ok">☐</td></tr>
+<tr><td class="id">C-06</td><td>Desde el cliente, escribe en esa conversación cerrada.</td><td class="res">Se reabre sola (vuelve a <i>Abiertas</i>) con el mensaje sin leer.</td><td class="ok">☐</td></tr>
+<tr><td class="id">C-07</td><td>En una conversación pulsa <b>Notas</b>, escribe "Prueba de nota interna" y guarda. Borra la nota después.</td><td class="res">La nota aparece con tu nombre y la hora; el botón dice "Notas (1)". Al borrar pide confirmación y desaparece. El cliente nunca recibe nada.</td><td class="ok">☐</td></tr>
+<tr><td class="id">C-08</td><td>Con más de 20 conversaciones, usa la paginación.</td><td class="res">"Página 1 de N" y los botones Anterior/Siguiente mantienen los filtros.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 12 ============================== -->
+<h2>12. Plantillas y respuestas rápidas (R)</h2>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">R-01</td><td>Menú <b>Plantillas</b> → nueva plantilla: nombre "Precio", categoría, plataformas (déjalas vacías para todas) y mensaje <code>Hola {nombre}, el precio es {precio}.</code></td><td class="res">Se guarda y aparece en la lista.</td><td class="ok">☐</td></tr>
+<tr><td class="id">R-02</td><td>Crea otra plantilla marcando solo la plataforma <b>Telegram</b>.</td><td class="res">En una conversación de Telegram aparece; en una de WhatsApp no.</td><td class="ok">☐</td></tr>
+<tr><td class="id">R-03</td><td>En una conversación pulsa el ícono de documento (junto al clip) y elige una plantilla.</td><td class="res">El texto se pega en la caja de mensaje para revisarlo antes de enviar.</td><td class="ok">☐</td></tr>
+<tr><td class="id">R-04</td><td>En la caja de mensaje escribe <code>/pre</code>.</td><td class="res">Se abre la lista filtrada mostrando "Precio". Al presionar <span class="kbd">Enter</span> se pega la primera; <span class="kbd">Esc</span> cierra la lista.</td><td class="ok">☐</td></tr>
+<tr><td class="id">R-05</td><td>Edita y luego elimina una plantilla.</td><td class="res">Los cambios se reflejan en el panel de plantillas de las conversaciones.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 13 ============================== -->
+<h2 class="break">13. Contactos / CRM (K)</h2>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">K-01</td><td>Menú <b>Contactos</b>.</td><td class="res">Están los clientes que te escribieron (se crean solos con su primer mensaje).</td><td class="ok">☐</td></tr>
+<tr><td class="id">K-02</td><td>Crea un contacto a mano con nombre, teléfono y email.</td><td class="res">Aparece en la lista en etapa <i>Lead</i>.</td><td class="ok">☐</td></tr>
+<tr><td class="id">K-03</td><td>Abre un contacto: cambia la etapa (Lead → Contactado → Negociando → Ganado/Perdido), agrega etiquetas separadas por coma ("comprador, vip"), notas y un campo personalizado (por ejemplo "presupuesto" = "2 millones"). Guarda.</td><td class="res">Todo se guarda. En la sección "Conversaciones" del contacto aparecen sus conversaciones.</td><td class="ok">☐</td></tr>
+<tr><td class="id">K-04</td><td>Abre la conversación de ese contacto en el Inbox.</td><td class="res">Debajo del nombre se ven sus etiquetas, y el enlace "Ficha CRM →" lleva a su ficha.</td><td class="ok">☐</td></tr>
+<tr><td class="id">K-05</td><td>En Contactos filtra por etapa, por etiqueta y busca por nombre.</td><td class="res">Los filtros funcionan solos y combinados.</td><td class="ok">☐</td></tr>
+<tr><td class="id">K-06</td><td>Borra un contacto de prueba.</td><td class="res">Se elimina de la lista.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 14 ============================== -->
+<h2>14. Flujos automáticos (F)</h2>
+<p>Un flujo es una lista de reglas que responden solas a los mensajes de <b>texto</b> entrantes. Cada regla tiene: estado en que aplica, condición (palabra clave, expresión regular o cualquier mensaje), acción (enviar texto, enviar plantilla o solo cambiar de estado), un evento opcional para avisar por webhook y el estado siguiente.</p>
+<div class="note">Prueba los flujos con una conversación nueva (un contacto que no haya escrito antes) o que esté en el estado "start". Los mensajes de abajo son exactos para los flujos prediseñados.</div>
+<h3>14.1 Flujo prediseñado "Agendar citas"</h3>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">F-01</td><td>Menú <b>Flujos</b> → crea el flujo prediseñado <b>Agendar citas</b>. Revisa sus reglas.</td><td class="res">Se crea activo con 5 reglas.</td><td class="ok">☐</td></tr>
+<tr><td class="id">F-02</td><td>Desde el cliente escribe: <i>"Hola"</i>.</td><td class="res">Respuesta automática: "¡Hola! Puedo darte información o agendar una cita, ¿qué necesitas?"</td><td class="ok">☐</td></tr>
+<tr><td class="id">F-03</td><td>Escribe: <i>"¿Tienen disponibles casas?"</i></td><td class="res">"Un asesor te responderá en breve." (detecta el signo <code>?</code>). Si tienes webhook, se dispara el evento <code>question.received</code>.</td><td class="ok">☐</td></tr>
+<tr><td class="id">F-04</td><td>Escribe: <i>"Quiero agendar una cita"</i>.</td><td class="res">"Claro, ¿qué día y horario te queda mejor?" Evento <code>lead.interested</code>. La conversación pasa al estado "agendando".</td><td class="ok">☐</td></tr>
+<tr><td class="id">F-05</td><td>Escribe: <i>"El jueves a las 5"</i>.</td><td class="res">"Perfecto, anoto esa fecha y te confirmo en breve."</td><td class="ok">☐</td></tr>
+<tr><td class="id">F-06</td><td>Escribe: <i>"Confirmo"</i>.</td><td class="res">"¡Listo! Tu cita quedó agendada…" Evento <code>appointment.booked</code>. Estado "agendado".</td><td class="ok">☐</td></tr>
+</table>
+<h3>14.2 Flujo prediseñado "Ventas de producto"</h3>
+<p>Desactiva el de citas antes (Flujos → Desactivar) para que no compitan, y usa otra conversación.</p>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">F-07</td><td>Crea el flujo prediseñado <b>Ventas de producto</b>. En la regla de "precio" elige una plantilla a enviar (por ejemplo la de R-01).</td><td class="res">Se guarda la regla con la plantilla.</td><td class="ok">☐</td></tr>
+<tr><td class="id">F-08</td><td>Desde el cliente escribe: <i>"¿Cuánto cuesta?"</i></td><td class="res">Le llega la plantilla elegida. Estado "cotizado".</td><td class="ok">☐</td></tr>
+<tr><td class="id">F-09</td><td>Escribe: <i>"Sí, acepto"</i>.</td><td class="res">"¡Genial! En breve un asesor te contacta…" Evento <code>sale.completed</code>.</td><td class="ok">☐</td></tr>
+<tr><td class="id">F-10</td><td>En otra conversación nueva escribe: <i>"Lo quiero"</i>.</td><td class="res">"¡Genial! Cuéntanos cuántas unidades quieres…" Evento <code>lead.interested</code>; estado "cerrando".</td><td class="ok">☐</td></tr>
+</table>
+<h3>14.3 Flujo propio</h3>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">F-11</td><td>Crea un flujo en blanco solo para <b>Telegram</b>. Regla: estado <code>start</code>, palabra clave <code>horario</code>, enviar texto "Abrimos de 9 a 6", evento <code>question.received</code>.</td><td class="res">En Telegram, "¿Cuál es su horario?" recibe la respuesta. El mismo mensaje por WhatsApp no la recibe (el flujo es solo de Telegram).</td><td class="ok">☐</td></tr>
+<tr><td class="id">F-12</td><td>Agrega una regla con <b>expresión regular</b> <code>pedido\s*#?\d+</code> → "Reviso tu pedido". Escribe "mi pedido #123".</td><td class="res">Responde "Reviso tu pedido". Con "quiero hacer un pedido" (sin número) no responde.</td><td class="ok">☐</td></tr>
+<tr><td class="id">F-13</td><td>Cambia la <b>prioridad</b> de dos reglas que coincidan con el mismo mensaje.</td><td class="res">Gana la de número de prioridad más bajo.</td><td class="ok">☐</td></tr>
+<tr><td class="id">F-14</td><td>Manda una <b>imagen</b> sin texto.</td><td class="res">Los flujos no responden a archivos (solo a texto).</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 15 ============================== -->
+<h2 class="break">15. Asistente de IA (IA)</h2>
+<p>La IA contesta solo cuando <b>ninguna regla de flujo aplica</b>. Requiere <code>ANTHROPIC_API_KEY</code> en el <code>.env</code> (con saldo en la cuenta de Anthropic).</p>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">IA-01</td><td>Desactiva todos los flujos. Menú <b>Asistente IA</b>: actívalo, escribe el contexto del negocio (qué vendes, horarios, precios, ubicación), elige tono y modelo. Guarda.</td><td class="res">Se guarda la configuración.</td><td class="ok">☐</td></tr>
+<tr><td class="id">IA-02</td><td>Desde el cliente pregunta algo que esté en el contexto (por ejemplo el horario).</td><td class="res">Llega una respuesta coherente con el contexto, en el tono elegido, unos segundos después.</td><td class="ok">☐</td></tr>
+<tr><td class="id">IA-03</td><td>Haz una pregunta de seguimiento que dependa de lo anterior ("¿y los sábados?").</td><td class="res">La respuesta toma en cuenta los mensajes previos (usa hasta "Mensajes de historial").</td><td class="ok">☐</td></tr>
+<tr><td class="id">IA-04</td><td>Activa un flujo con una regla de palabra clave y manda esa palabra.</td><td class="res">Responde la regla del flujo, no la IA.</td><td class="ok">☐</td></tr>
+<tr><td class="id">IA-05</td><td>Desactiva el asistente y escribe de nuevo.</td><td class="res">Nadie responde automáticamente.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 16 ============================== -->
+<h2>16. Equipo y roles (Q)</h2>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">Q-01</td><td>Menú <b>Equipo</b> → invita un correo real tuyo como <b>Agente</b>.</td><td class="res">"Invitación enviada a …", llega el correo y en la página aparece el enlace con botón Copiar.</td><td class="ok">☐</td></tr>
+<tr><td class="id">Q-02</td><td>Abre el enlace en una ventana de incógnito, pon nombre y contraseña.</td><td class="res">Entra al dashboard con "¡Bienvenido al equipo de …!". Ve las mismas conversaciones que el dueño.</td><td class="ok">☐</td></tr>
+<tr><td class="id">Q-03</td><td>Como agente, revisa el menú e intenta abrir <code>/accounts</code>, <code>/webhooks</code>, <code>/settings/api-key</code>, <code>/flows</code> y <code>/team</code> escribiendo la dirección.</td><td class="res">El menú solo muestra Dashboard, Inbox, Contactos, Plantillas y Ayuda. Las direcciones lo regresan al dashboard con "Tu rol no tiene acceso a esa sección…".</td><td class="ok">☐</td></tr>
+<tr><td class="id">Q-04</td><td>Como agente, responde una conversación y deja una nota.</td><td class="res">Funciona; la nota sale con el nombre del agente.</td><td class="ok">☐</td></tr>
+<tr><td class="id">Q-05</td><td>Como dueño, cambia el rol del agente a <b>Administrador</b>. El agente recarga.</td><td class="res">Ahora ve Cuentas, Webhooks, Flujos, etc., pero no Equipo.</td><td class="ok">☐</td></tr>
+<tr><td class="id">Q-06</td><td>Como dueño, pulsa <b>Quitar</b> en ese miembro. El miembro recarga.</td><td class="res">Lo manda al login; ya no puede entrar.</td><td class="ok">☐</td></tr>
+<tr><td class="id">Q-07</td><td>Abre de nuevo el enlace de invitación ya usado.</td><td class="res">"La invitación ya no sirve".</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 17 ============================== -->
+<h2 class="break">17. API pública (A)</h2>
+<p>Importa en Postman <code>docs/metabridge.postman_collection.json</code> y <code>docs/metabridge.postman_environment.json</code>. En el entorno pon <code>api_key</code> = tu clave (P-13) y la URL base. Todas las llamadas llevan el header <code>X-API-Key</code>. Detalle completo en <code>docs/API.md</code>.</p>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">A-01</td><td><code>GET /api/v1/accounts</code></td><td class="res">200 con tus cuentas. Nunca debe incluir tokens ni contraseñas.</td><td class="ok">☐</td></tr>
+<tr><td class="id">A-02</td><td><code>GET /api/v1/conversations</code> y <code>GET /api/v1/conversations/{id}/messages</code></td><td class="res">Lista paginada de conversaciones y el historial de una.</td><td class="ok">☐</td></tr>
+<tr><td class="id">A-03</td><td><code>POST /api/v1/messages/send</code> con <code>{"account_id": X, "to": "&lt;número/ID del cliente&gt;", "type": "text", "content": {"text": "Hola desde la API"}}</code></td><td class="res"><code>{"status":"sent"…}</code>; el cliente lo recibe y el mensaje aparece en el Inbox en vivo.</td><td class="ok">☐</td></tr>
+<tr><td class="id">A-04</td><td><code>GET /api/v1/templates</code>, luego <code>POST /api/v1/templates/send</code> con <code>platform</code>, <code>to</code>, <code>template_id</code> y <code>variables</code>.</td><td class="res">Envía el texto con las variables reemplazadas (<code>rendered_text</code>).</td><td class="ok">☐</td></tr>
+<tr><td class="id">A-05</td><td>Repite A-04 sin una variable requerida.</td><td class="res">422 con "Faltan variables para renderizar la plantilla: …".</td><td class="ok">☐</td></tr>
+<tr><td class="id">A-06</td><td><code>GET /api/v1/contacts</code>, <code>GET /api/v1/contacts/{id}</code> y <code>PATCH /api/v1/contacts/{id}</code> cambiando <code>pipeline_stage</code>.</td><td class="res">El cambio se ve en la ficha del contacto en el panel.</td><td class="ok">☐</td></tr>
+<tr><td class="id">A-07</td><td>Cualquier llamada sin header, con una clave falsa, o con <code>?api_key=…</code> en la URL.</td><td class="res">401 en los tres casos; con la clave en la URL el mensaje pide usar el header <code>X-API-Key</code>.</td><td class="ok">☐</td></tr>
+<tr><td class="id">A-08</td><td>Haz más de 120 llamadas en un minuto (Postman Runner con 130 iteraciones).</td><td class="res">A partir de la 121 responde 429 con el header <code>Retry-After</code>.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 18 ============================== -->
+<h2>18. Webhooks salientes (H)</h2>
+<p>Metabridge le avisa a otro sistema cuando pasa algo. Para probar sin otro sistema, abre <code>https://webhook.site</code> y copia la URL única que te da.</p>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">H-01</td><td>Menú <b>Webhooks</b> → nuevo webhook con la URL de webhook.site; marca "Mensaje recibido" y "Mensaje enviado".</td><td class="res">Se crea activo y muestra su <b>Signing Secret</b>.</td><td class="ok">☐</td></tr>
+<tr><td class="id">H-02</td><td>Escribe desde un cliente y responde desde el panel.</td><td class="res">En webhook.site llegan dos peticiones: <code>message.received</code> y <code>message.sent</code>, con el header <code>X-Metabridge-Signature: sha256=…</code>.</td><td class="ok">☐</td></tr>
+<tr><td class="id">H-03</td><td>Con un flujo activo (sección 14), provoca un evento como <code>lead.interested</code> (el webhook debe tener todos los eventos o ese evento).</td><td class="res">Llega una petición con ese <code>event</code>.</td><td class="ok">☐</td></tr>
+<tr><td class="id">H-04</td><td>Edita el webhook con una URL que no exista (por ejemplo <code>https://no-existe.invalid/hook</code>) o pon webhook.site en modo de respuesta 500. Escribe desde un cliente.</td><td class="res">El panel responde de inmediato (no se traba). Tras ~3 intentos, en Webhooks aparece "Entregas fallidas recientes (1)" y llega el correo "Tu webhook no está respondiendo" (uno por hora).</td><td class="ok">☐</td></tr>
+<tr><td class="id">H-05</td><td>Vuelve a poner la URL buena y pulsa <b>Reenviar</b> en la entrega fallida.</td><td class="res">"Evento reenviado correctamente" y llega a webhook.site. La entrega desaparece de la lista de fallidas.</td><td class="ok">☐</td></tr>
+<tr><td class="id">H-06</td><td><b>Desactivar</b> el webhook y escribir desde un cliente.</td><td class="res">No llega nada a webhook.site.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 19 ============================== -->
+<h2 class="break">19. Integración con TUIN (U)</h2>
+<div class="warn">El <code>.env</code> de TUIN apunta a una base llamada <code>tuin_prod</code>. Corre la migración solo si esa base es de pruebas.</div>
+<ol>
+  <li>En el panel de Metabridge → Webhooks → crea uno con la URL <code>http://localhost:8001/api/thirdparty/metabridge/webhook</code> y copia su Signing Secret.</li>
+  <li>En el <code>.env</code> de TUIN agrega <code>METABRIDGE_URL=http://localhost:8000</code>, <code>METABRIDGE_API_KEY=</code>(tu API key) y <code>METABRIDGE_WEBHOOK_SECRET=</code>(el secret del paso 1).</li>
+  <li>En <code>tuin-app</code>: <code>php artisan migrate --path=database/migrations/2026_11_23_100000_create_metabridge_messages_table.php</code> y luego <code>php artisan serve --port=8001</code>.</li>
+</ol>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">U-01</td><td>Escribe por WhatsApp desde un número que exista como prospecto en TUIN.</td><td class="res">En la tabla <code>metabridge_messages</code> de TUIN aparece el mensaje con <code>lead_id</code> del prospecto (el teléfono se compara por sus últimos 10 dígitos).</td><td class="ok">☐</td></tr>
+<tr><td class="id">U-02</td><td>Escribe desde un número que no sea prospecto.</td><td class="res">Se guarda con <code>lead_id</code> vacío (no crea prospectos, porque TUIN exige correo).</td><td class="ok">☐</td></tr>
+<tr><td class="id">U-03</td><td>En Metabridge pulsa <b>Reenviar</b> sobre una entrega ya recibida por TUIN.</td><td class="res">TUIN responde <code>duplicate</code> y no la guarda dos veces.</td><td class="ok">☐</td></tr>
+<tr><td class="id">U-04</td><td>Detén TUIN, escribe un mensaje, arranca TUIN y pulsa <b>Reenviar</b> en Metabridge.</td><td class="res">Mientras está caído la entrega queda fallida; al reenviar llega a TUIN.</td><td class="ok">☐</td></tr>
+<tr><td class="id">U-05</td><td>Desde TUIN (tinker): <code>App\Helper\External\MetabridgeHelper::sendTemplate('whatsapp', '&lt;número&gt;', &lt;id&gt;, ['nombre'=&gt;'Luis'])</code></td><td class="res">El cliente recibe la plantilla y el mensaje regresa a TUIN como <code>message.sent</code>.</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 20 ============================== -->
+<h2>20. Seguridad (S)</h2>
+<table class="tests">
+<tr><th>ID</th><th>Pasos</th><th>Resultado esperado</th><th>☐</th></tr>
+<tr><td class="id">S-01</td><td>Crea una segunda cuenta de dueño (registro) con otra conversación. Con la cuenta B intenta abrir <code>/inbox/{id}</code>, <code>/contacts/{id}</code> e <code>/inbox/media/{id}</code> de la cuenta A.</td><td class="res">Nunca ve datos de A: lo regresa a su Inbox o da "no encontrado".</td><td class="ok">☐</td></tr>
+<tr><td class="id">S-02</td><td>Con la API key de B: <code>GET /api/v1/conversations/{id de A}/messages</code>.</td><td class="res">404.</td><td class="ok">☐</td></tr>
+<tr><td class="id">S-03</td><td>Copia la dirección de una imagen recibida, cierra sesión y ábrela. Intenta también <code>/static/uploads/in/1.jpg</code>.</td><td class="res">Pide iniciar sesión / 404. Los archivos de los clientes no son públicos.</td><td class="ok">☐</td></tr>
+<tr><td class="id">S-04</td><td>Con B abre <b>Monitor</b>.</td><td class="res">Solo ve sus eventos; los de A no aparecen.</td><td class="ok">☐</td></tr>
+<tr><td class="id">S-05</td><td>Con <code>META_APP_SECRET</code> configurado, envía con Postman un POST a <code>{APP_URL}/api/webhook/meta</code> sin firma.</td><td class="res">403. Sin <code>META_APP_SECRET</code> (solo en desarrollo) se acepta y la terminal advierte que no se valida la firma.</td><td class="ok">☐</td></tr>
+<tr><td class="id">S-06</td><td>Revisa la base de datos: <code>SELECT access_token FROM connected_accounts;</code></td><td class="res">Los tokens empiezan con <code>enc:v1:</code> (cifrados).</td><td class="ok">☐</td></tr>
+</table>
+
+<!-- ============================== 21 ============================== -->
+<h2 class="break">21. Herramientas de diagnóstico</h2>
+<ul>
+  <li><b>Monitor</b> (menú): últimos 100 eventos de webhooks que llegaron, con estado (<i>ok, ignored, duplicate, account_not_found, forbidden, error</i>), explicación en español y el payload. Es lo primero que hay que revisar si un mensaje no aparece.</li>
+  <li><b>Guía setup</b> (menú): tu URL de webhook, el verify token, los eventos a suscribir y qué plataformas ya están configuradas.</li>
+  <li><b>Ayuda</b> (menú): guía paso a paso de cada plataforma, descargable.</li>
+  <li><code>/health</code>: estado del servidor, la base y la cola de webhooks.</li>
+  <li><b>Terminal del servidor</b>: errores de envío (<code>[webhook]</code>, <code>[mailer]</code>, <code>[alerts]</code>, <code>[email_poller]</code>).</li>
+  <li><code>/docs</code>: documentación interactiva de la API (Swagger).</li>
+</ul>
+
+<!-- ============================== 22 ============================== -->
+<h2>22. Solución de problemas</h2>
+<table>
+<tr><th style="width:34%">Síntoma</th><th>Causa probable y qué hacer</th></tr>
+<tr><td>No llega ningún mensaje de Meta (WhatsApp, Messenger, Instagram).</td><td>ngrok apagado o con URL distinta a la de Meta/APP_URL (sección 1.2). Revisa en Meta que el webhook esté verificado y suscrito a <i>messages</i>. Si el Monitor no muestra nada, el mensaje no está llegando al servidor.</td></tr>
+<tr><td>El Monitor dice <i>account_not_found</i>.</td><td>El ID guardado en la cuenta no coincide con el que manda Meta: en WhatsApp revisa el <b>Phone Number ID</b>; en Messenger/Instagram el ID de página/cuenta. Compáralo con el que aparece en el detalle del evento.</td></tr>
+<tr><td>El Monitor dice <i>forbidden</i>.</td><td>Firma inválida: <code>META_APP_SECRET</code> no es el App Secret de tu app de Meta (o es de otra app).</td></tr>
+<tr><td>Mensaje enviado con "· falló".</td><td>Lee el texto rojo debajo. En WhatsApp: fuera de la ventana de 24 h, número no registrado como destinatario de prueba, o token vencido (el temporal dura 24 h).</td></tr>
+<tr><td>Telegram dejó de recibir.</td><td>Cambió la URL de ngrok y no reiniciaste el servidor, o el token del bot fue revocado. Reinicia y revisa el evento <i>setWebhook</i> en el Monitor.</td></tr>
+<tr><td>El correo no entra al Inbox.</td><td>IMAP desactivado, contraseña normal en vez de contraseña de aplicación, o puertos incorrectos. La terminal muestra <code>[email_service] error consultando IMAP…</code>.</td></tr>
+<tr><td>No llegan los correos del sistema (recuperar contraseña, invitaciones, avisos).</td><td>Falta <code>MAIL_FROM</code> u otro <code>MAIL_*</code> en el <code>.env</code>; revisa la terminal (<code>[mailer]</code>) y la carpeta de spam.</td></tr>
+<tr><td>Error de CSRF o no puedo iniciar sesión en localhost.</td><td>APP_URL es https y abres el panel por http: agrega <code>SESSION_COOKIE_SECURE=false</code>.</td></tr>
+<tr><td>En Messenger o Instagram la conversación sale con un número en vez del nombre.</td><td>El token de la cuenta no tiene permiso para leer perfiles o venció; la terminal muestra <code>[profiles] no se pudo obtener el nombre…</code>. Para las conversaciones viejas corre <code>python -m scripts.llenar_nombres_contactos</code>.</td></tr>
+<tr><td>Envíos de Instagram fallan con "Session has expired".</td><td>Venció el token <code>IGAA…</code> (dura 60 días). Genera uno nuevo (sección 8.1) y actualízalo en Cuentas → Editar en <b>todas</b> las cuentas que lo usen.</td></tr>
+<tr><td>La IA no responde.</td><td>Hay un flujo cuya regla aplica primero, el asistente está desactivado, falta <code>ANTHROPIC_API_KEY</code> o la cuenta de Anthropic no tiene saldo.</td></tr>
+<tr><td>El panel no se actualiza en vivo.</td><td>Recarga la página. Si corres con más de un worker, el tiempo real no funciona entre workers (usa uno solo).</td></tr>
+</table>
+
+<!-- ============================== 23 ============================== -->
+<h2 class="break">23. Hoja de resultados</h2>
+<p>Marca ✓ (pasó), ✗ (falló) o — (no aplica). En las columnas de plataforma van las pruebas comunes de la sección 5.</p>
+<table class="grid">
+<tr><th>Prueba común</th><th>WhatsApp</th><th>Messenger</th><th>Instagram</th><th>Telegram</th><th>Correo</th></tr>
+<tr><td>G-01 Recibir texto</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>G-02 Contador y contacto</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>G-03 Abrir conversación</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>G-04 Responder texto</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>G-05 Recibir imagen</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>G-06 Recibir audio/video</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>G-07 Enviar archivo</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>G-08 Nota de voz</td><td></td><td></td><td></td><td></td><td>—</td></tr>
+<tr><td>G-09 Responder citando</td><td></td><td></td><td>—</td><td></td><td>—</td></tr>
+<tr><td>G-10 Tiempo real</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>G-11 Desactivar cuenta</td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+
+<table>
+<tr><th style="width:14%">Sección</th><th style="width:18%">Pruebas</th><th style="width:12%">Pasaron</th><th style="width:12%">Fallaron</th><th>Notas</th></tr>
+<tr><td>0 / P / D</td><td>0-01 a D-07</td><td></td><td></td><td></td></tr>
+<tr><td>W / M / I / T / E</td><td>específicas</td><td></td><td></td><td></td></tr>
+<tr><td>C / R / K</td><td>Inbox, plantillas, CRM</td><td></td><td></td><td></td></tr>
+<tr><td>F / IA</td><td>Automatización</td><td></td><td></td><td></td></tr>
+<tr><td>Q</td><td>Equipo</td><td></td><td></td><td></td></tr>
+<tr><td>A / H / U</td><td>API, webhooks, TUIN</td><td></td><td></td><td></td></tr>
+<tr><td>S</td><td>Seguridad</td><td></td><td></td><td></td></tr>
+</table>
+<p class="small">Probado por: ____________________ &nbsp;&nbsp; Fecha: ______________ &nbsp;&nbsp; Versión / commit: ______________</p>
+
+</section>
+</body>
+</html>

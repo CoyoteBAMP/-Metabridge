@@ -41,7 +41,7 @@ def list_contacts(
     tag: str | None = None, stage: str | None = None,
     db: Session = Depends(get_db), current_user=Depends(get_api_user),
 ):
-    query = db.query(Contact).filter(Contact.user_id == current_user.id)
+    query = db.query(Contact).filter(Contact.user_id == current_user.tenant_id)
     if stage:
         query = query.filter(Contact.pipeline_stage == stage)
     if tag:
@@ -51,7 +51,7 @@ def list_contacts(
 
 @router.get("/contacts/{contact_id}")
 def get_contact(contact_id: int, db: Session = Depends(get_db), current_user=Depends(get_api_user)):
-    contact = db.query(Contact).filter(Contact.id == contact_id, Contact.user_id == current_user.id).first()
+    contact = db.query(Contact).filter(Contact.id == contact_id, Contact.user_id == current_user.tenant_id).first()
     if not contact:
         raise HTTPException(status_code=404, detail="Contacto no encontrado.")
     return _serialize(contact)
@@ -62,7 +62,7 @@ def update_contact(
     contact_id: int, body: ContactUpdateRequest,
     db: Session = Depends(get_db), current_user=Depends(get_api_user),
 ):
-    contact = db.query(Contact).filter(Contact.id == contact_id, Contact.user_id == current_user.id).first()
+    contact = db.query(Contact).filter(Contact.id == contact_id, Contact.user_id == current_user.tenant_id).first()
     if not contact:
         raise HTTPException(status_code=404, detail="Contacto no encontrado.")
 

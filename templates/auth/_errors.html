@@ -1,0 +1,10 @@
+{% if errors %}
+<div role="alert" class="mb-4 px-4 py-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm space-y-1">
+    {% for key, msg in errors.items() %}<p>{{ msg }}</p>{% endfor %}
+</div>
+{% endif %}
+{% for f in flashes %}
+<div role="status" class="mb-4 px-4 py-3 rounded-lg text-sm {{ 'bg-red-50 border border-red-200 text-red-700' if f.category == 'error' else 'bg-emerald-50 border border-emerald-200 text-emerald-800' }}">
+    {{ f.message }}
+</div>
+{% endfor %}

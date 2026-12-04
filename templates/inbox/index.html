@@ -2,65 +2,119 @@
 {% import "macros/platform.html" as pf %}
 {% block title %}Inbox{% endblock %}
 
+{% macro inbox_url(overrides={}) -%}
+{%- set params = {'q': q, 'platform': platform, 'status': status, 'unread': 1 if unread_only else ''} -%}
+{%- set _ = params.update(overrides) -%}
+/inbox?{% for k, v in params.items() if v not in ('', none, 0) and not (k == 'status' and v == 'active') %}{{ k }}={{ v | urlencode }}{% if not loop.last %}&amp;{% endif %}{% endfor %}
+{%- endmacro %}
+
 {% block content %}
-<div class="p-6 lg:p-8 max-w-5xl mx-auto">
-    <div class="mb-6">
-        <h1 class="page-title">Inbox</h1>
-        <p class="page-sub">Todas las conversaciones de tus cuentas conectadas</p>
+<div class="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="page-title">Inbox</h1>
+            <p class="page-sub">Todas las conversaciones de tus cuentas conectadas</p>
+        </div>
+        {% if total_unread %}
+        <span class="badge bg-indigo-50 text-indigo-700 ring-indigo-600/10">{{ total_unread }} sin leer</span>
+        {% endif %}
     </div>
 
+    <form method="GET" action="/inbox" class="card p-3 mb-4 flex flex-col sm:flex-row gap-2" role="search">
+        <input type="hidden" name="status" value="{{ status }}">
+        <label for="inbox-q" class="sr-only">Buscar conversaciones</label>
+        <div class="relative flex-1">
+            <svg aria-hidden="true" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+            <input id="inbox-q" type="search" name="q" value="{{ q }}" placeholder="Buscar por nombre, teléfono o texto del mensaje"
+                   class="field-input pl-9">
+        </div>
+        {% if connected_platforms | length > 1 %}
+        <label for="inbox-platform" class="sr-only">Plataforma</label>
+        <select id="inbox-platform" name="platform" class="field-input sm:w-56" onchange="this.form.submit()">
+            <option value="">Todas las plataformas</option>
+            {% for p in connected_platforms %}
+            <option value="{{ p }}" {{ 'selected' if p == platform else '' }}>{{ pf.platform_label(p) | striptags }}</option>
+            {% endfor %}
+        </select>
+        {% endif %}
+        <label class="inline-flex items-center gap-2 text-sm text-slate-600 px-2 shrink-0 cursor-pointer">
+            <input type="checkbox" name="unread" value="1" {{ 'checked' if unread_only else '' }} onchange="this.form.submit()"
+                   class="rounded border-slate-300 text-slate-900 focus:ring-slate-900/20">
+            Solo sin leer
+        </label>
+        <button type="submit" class="btn-primary shrink-0">Buscar</button>
+    </form>
+
+    <nav aria-label="Filtrar por estado" class="flex flex-wrap gap-2 mb-4">
+        {% for key, label in [('active', 'Activas'), ('open', 'Abiertas'), ('pending', 'Pendientes'), ('closed', 'Cerradas'), ('all', 'Todas')] %}
+        <a href="{{ inbox_url({'status': key, 'page': ''}) }}" class="chip {{ 'chip-active' if status == key else '' }}"
+           {{ 'aria-current="page"' if status == key else '' }}>
+            {{ label }} <span class="tabular-nums opacity-70">{{ status_counts.get(key, 0) }}</span>
+        </a>
+        {% endfor %}
+    </nav>
+
     {% if not conversations %}
-    <div class="card px-6 py-16 text-center">
-        <svg class="w-14 h-14 text-slate-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div class="empty-state">
+        <svg aria-hidden="true" class="w-12 h-12 text-slate-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
         </svg>
-        <p class="text-slate-500">No hay conversaciones todavía.</p>
-        <p class="text-sm text-slate-400 mt-1">Los mensajes entrantes aparecerán aquí automáticamente.</p>
+        {% if q or platform or unread_only or status != 'active' %}
+        <p class="text-slate-600 font-medium">No hay conversaciones con estos filtros.</p>
+        <a href="/inbox" class="inline-block mt-2 text-indigo-600 hover:underline">Quitar filtros</a>
+        {% else %}
+        <p class="text-slate-600 font-medium">No hay conversaciones activas.</p>
+        <p class="mt-1">Los mensajes que te escriban aparecerán aquí automáticamente.</p>
+        {% endif %}
     </div>
     {% else %}
-    <div class="card divide-y divide-slate-100 overflow-hidden" id="conversations-list">
+    <ul class="card divide-y divide-slate-100 overflow-hidden" id="conversations-list" aria-label="Conversaciones">
         {% for conv in conversations %}
-            {% set last = conv.messages[-1] if conv.messages else none %}
+            {% set last = last_messages.get(conv.id) %}
+            {% set n_unread = unread.get(conv.id, 0) %}
+            <li>
             <a href="/inbox/{{ conv.id }}" data-conv="{{ conv.id }}"
-               class="flex items-center gap-4 px-6 py-4 hover:bg-slate-50 transition-colors group">
-                {{ pf.contact_avatar(conv.contact_name or conv.contact_id, conv.connected_account.platform, 'w-12 h-12', 'text-base') }}
+               class="flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-4 hover:bg-slate-50 transition-colors group">
+                {{ pf.contact_avatar(conv.contact_name or conv.contact_id, conv.connected_account.platform, 'w-11 h-11', 'text-base') }}
                 <div class="flex-1 min-w-0">
                     <div class="flex items-baseline justify-between gap-2">
-                        <p class="text-sm font-semibold text-slate-900 truncate">
+                        <p class="text-sm truncate {{ 'font-bold text-slate-900' if n_unread else 'font-semibold text-slate-900' }}">
                             {{ conv.contact_name or conv.contact_id }}
                         </p>
                         {% if conv.last_message_at %}
-                        <span class="text-xs text-slate-400 shrink-0" data-last-at>{{ conv.last_message_at | humanize }}</span>
+                        <span class="text-xs shrink-0 {{ 'text-indigo-600 font-medium' if n_unread else 'text-slate-400' }}" data-last-at>{{ conv.last_message_at | humanize }}</span>
                         {% endif %}
                     </div>
                     <div class="flex items-center gap-1.5 mt-0.5">
-                        <span class="text-xs font-medium text-slate-400">
-                            {{ pf.platform_label(conv.connected_account.platform) }}
-                        </span>
+                        <span class="text-xs font-medium text-slate-400 shrink-0">{{ pf.platform_label(conv.connected_account.platform) }}</span>
+                        {% if conv.status != 'open' %}
+                        <span class="text-[10px] uppercase tracking-wide font-semibold px-1.5 py-0.5 rounded {{ 'bg-amber-50 text-amber-700' if conv.status == 'pending' else 'bg-slate-100 text-slate-500' }}">{{ {'pending': 'Pendiente', 'closed': 'Cerrada'}[conv.status] }}</span>
+                        {% endif %}
                         {% if last %}
-                        <span class="text-xs text-slate-300">·</span>
-                        <span class="text-xs text-slate-500 truncate" data-last-preview>
-                            {% if last.direction == 'outbound' %}Tú: {% endif %}{{ last.content.get('text') or '[multimedia]' }}
+                        <span class="text-xs text-slate-300" aria-hidden="true">·</span>
+                        <span class="text-xs truncate {{ 'text-slate-700' if n_unread else 'text-slate-500' }}" data-last-preview>
+                            {% if last.direction == 'outbound' %}Tú: {% endif %}{{ last.content.get('text') or last.content.get('caption') or '[multimedia]' }}
                         </span>
                         {% endif %}
                     </div>
                 </div>
-                <svg class="w-4 h-4 text-slate-300 shrink-0 group-hover:text-indigo-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                </svg>
+                <span data-unread class="{{ '' if n_unread else 'hidden' }} min-w-[1.25rem] h-5 px-1.5 rounded-full bg-indigo-600 text-white text-[11px] font-semibold flex items-center justify-center tabular-nums"
+                      aria-label="{{ n_unread }} sin leer">{{ n_unread }}</span>
             </a>
+            </li>
         {% endfor %}
-    </div>
+    </ul>
 
     {% if total > per_page %}
-    <div class="mt-4 flex justify-center gap-2">
+    <nav aria-label="Paginación" class="mt-4 flex items-center justify-center gap-3 text-sm text-slate-500">
         {% if page > 1 %}
-        <a href="/inbox?page={{ page - 1 }}" class="px-3 py-1.5 text-sm border border-slate-200 bg-white rounded-lg text-slate-600 hover:bg-slate-50 transition-colors">← Anterior</a>
+        <a href="{{ inbox_url({'page': page - 1}) }}" class="chip">← Anterior</a>
         {% endif %}
+        <span>Página {{ page }} de {{ ((total - 1) // per_page) + 1 }}</span>
         {% if page * per_page < total %}
-        <a href="/inbox?page={{ page + 1 }}" class="px-3 py-1.5 text-sm border border-slate-200 bg-white rounded-lg text-slate-600 hover:bg-slate-50 transition-colors">Siguiente →</a>
+        <a href="{{ inbox_url({'page': page + 1}) }}" class="chip">Siguiente →</a>
         {% endif %}
-    </div>
+    </nav>
     {% endif %}
     {% endif %}
 </div>
@@ -79,7 +133,14 @@
         const at = row.querySelector('[data-last-at]');
         if (at) at.textContent = 'ahora';
 
-        list.prepend(row);
+        const badge = row.querySelector('[data-unread]');
+        if (badge && data.direction === 'inbound') {
+            const n = (parseInt(badge.textContent, 10) || 0) + 1;
+            badge.textContent = n;
+            badge.setAttribute('aria-label', n + ' sin leer');
+            badge.classList.remove('hidden');
+        }
+        list.prepend(row.closest('li'));
     };
 </script>
 {% endblock %}

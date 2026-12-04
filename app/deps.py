@@ -4,6 +4,8 @@ from fastapi import Request, HTTPException, Depends
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.config import API_RATE_LIMIT_PER_MINUTE
+from app.security import make_limiter
 
 
 def get_csrf_token(request: Request) -> str:
@@ -70,15 +72,54 @@ async def require_auth(request: Request, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=302, headers={"Location": "/login"})
+    _check_permission(request, user)
     return user
+
+
+# Secciones de configuración: solo dueños y administradores. Los agentes atienden
+# conversaciones (inbox, contactos, plantillas, dashboard) pero no cambian la configuración.
+CONFIG_PREFIXES = ("/accounts", "/webhooks", "/settings", "/flows", "/monitor", "/setup")
+OWNER_PREFIXES = ("/team",)
+
+
+def _matches(path: str, prefixes) -> bool:
+    return any(path == p or path.startswith(p + "/") for p in prefixes)
+
+
+def _check_permission(request: Request, user) -> None:
+    path = request.url.path
+    denied = (
+        (_matches(path, OWNER_PREFIXES) and not user.is_owner)
+        or (_matches(path, CONFIG_PREFIXES) and not user.can_configure)
+    )
+    if denied:
+        flash(request, "Tu rol no tiene acceso a esa sección. Pídeselo al dueño de la cuenta.", "error")
+        raise HTTPException(status_code=302, headers={"Location": "/dashboard"})
+
+
+api_rate_limiter = make_limiter(limit=API_RATE_LIMIT_PER_MINUTE, window=60)
 
 
 async def get_api_user(request: Request, db: Session = Depends(get_db)):
     from app.models.user import User
-    api_key = request.headers.get("X-API-Key") or request.query_params.get("api_key")
+    api_key = request.headers.get("X-API-Key")
     if not api_key:
+        if "api_key" in request.query_params:
+            # Ya no se acepta en la URL: queda guardada en logs de servidores y proxies.
+            raise HTTPException(
+                status_code=401,
+                detail="La API key ya no se acepta como query param; envíala en el header X-API-Key.",
+            )
         raise HTTPException(status_code=401, detail="API key requerida")
     user = db.query(User).filter(User.api_key == api_key).first()
     if not user:
         raise HTTPException(status_code=401, detail="API key inválida")
+
+    allowed, retry_after = api_rate_limiter.hit(f"user:{user.id}")
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Demasiadas peticiones. Intenta de nuevo en unos segundos.",
+            headers={"Retry-After": str(retry_after)},
+        )
     return user

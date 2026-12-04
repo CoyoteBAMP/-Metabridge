@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-50">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %} — Metabridge</title>
+{% include "layouts/_assets.html" %}
+</head>
+<body class="min-h-full font-sans flex items-center justify-center p-4 relative overflow-x-hidden">
+
+<div class="pointer-events-none absolute inset-0 -z-10" style="background:
+    radial-gradient(600px circle at 15% 10%, rgba(99,102,241,0.08), transparent 60%),
+    radial-gradient(500px circle at 85% 90%, rgba(99,102,241,0.06), transparent 60%);"></div>
+
+<main class="w-full max-w-md py-8">
+    <div class="text-center mb-8">
+        <a href="/login" class="inline-flex items-center justify-center w-12 h-12 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-xl mb-4 shadow-lg shadow-indigo-600/25" aria-label="Metabridge, ir al inicio">
+            <span class="text-white font-bold text-xl" aria-hidden="true">M</span>
+        </a>
+        <p class="text-2xl font-bold text-slate-900 tracking-tight">Metabridge</p>
+        <p class="text-slate-500 text-sm mt-1">WhatsApp, Messenger, Instagram, Telegram y email en un solo lugar</p>
+    </div>
+
+    <div class="card rounded-2xl p-8">
+        {% block card %}{% endblock %}
+    </div>
+
+    {% block after %}{% endblock %}
+</main>
+
+</body>
+</html>

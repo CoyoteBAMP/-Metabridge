@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app import realtime
+from app.services import profiles
 from app.models.connected_account import ConnectedAccount
 from app.models.contact import Contact
 from app.models.conversation import Conversation
@@ -42,7 +43,7 @@ def ingest_message(normalized: dict, account: ConnectedAccount, db: Session, raw
 
     existing = db.query(Message).filter(Message.platform_message_id == normalized["platform_msg_id"]).first()
     if existing:
-        record_event(
+        record_event(user_id=account.user_id, 
             kind="event", status="duplicate", platform=platform,
             detail=f"El mensaje {normalized['platform_msg_id']} ya estaba guardado (id={existing.id}); se ignora el duplicado.",
             payload=raw_payload,
@@ -78,6 +79,19 @@ def ingest_message(normalized: dict, account: ConnectedAccount, db: Session, raw
 
     direction = normalized["direction"]
 
+    # Messenger e Instagram no mandan el nombre en el webhook: se pide a Meta una vez.
+    if direction == "inbound" and not conversation.contact_name and platform in ("facebook", "instagram"):
+        name = profiles.fetch_name(account, normalized["from"])
+        if name:
+            conversation.contact_name = name
+            contact = db.query(Contact).filter(Contact.id == conversation.crm_contact_id).first() \
+                if conversation.crm_contact_id else None
+            if contact and not contact.name:
+                contact.name = name
+    # Si el cliente vuelve a escribir en una conversación cerrada, se reabre.
+    if direction == "inbound" and conversation.status == "closed":
+        conversation.status = "open"
+
     reply_to_message_id = None
     reply_to_platform_msg_id = normalized.get("reply_to_platform_msg_id")
     if reply_to_platform_msg_id:
@@ -101,7 +115,7 @@ def ingest_message(normalized: dict, account: ConnectedAccount, db: Session, raw
 
     realtime.publish(account.user_id, {"type": "message", "data": realtime.message_payload(message)})
 
-    record_event(
+    record_event(user_id=account.user_id, 
         kind="event", status="ok", platform=platform,
         detail=(
             f"Mensaje guardado (id={message.id}) de contacto {normalized['from']}."

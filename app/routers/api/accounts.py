@@ -35,7 +35,7 @@ def _account_or_404(account_id: int, user_id: int, db: Session) -> ConnectedAcco
 
 @router.get("/accounts")
 def index(db: Session = Depends(get_db), current_user=Depends(get_api_user)):
-    accounts = db.query(ConnectedAccount).filter(ConnectedAccount.user_id == current_user.id).all()
+    accounts = db.query(ConnectedAccount).filter(ConnectedAccount.user_id == current_user.tenant_id).all()
     return [{"id": a.id, "platform": a.platform, "name": a.name, "active": a.active} for a in accounts]
 
 
@@ -43,7 +43,7 @@ def index(db: Session = Depends(get_db), current_user=Depends(get_api_user)):
 def store(body: AccountCreate, db: Session = Depends(get_db), current_user=Depends(get_api_user)):
     if body.platform not in ("whatsapp", "facebook", "instagram"):
         raise HTTPException(status_code=422, detail="Plataforma inválida.")
-    account = ConnectedAccount(user_id=current_user.id, **body.model_dump())
+    account = ConnectedAccount(user_id=current_user.tenant_id, **body.model_dump())
     db.add(account)
     db.commit()
     db.refresh(account)
@@ -52,13 +52,13 @@ def store(body: AccountCreate, db: Session = Depends(get_db), current_user=Depen
 
 @router.get("/accounts/{account_id}")
 def show(account_id: int, db: Session = Depends(get_db), current_user=Depends(get_api_user)):
-    a = _account_or_404(account_id, current_user.id, db)
+    a = _account_or_404(account_id, current_user.tenant_id, db)
     return {"id": a.id, "platform": a.platform, "name": a.name, "active": a.active}
 
 
 @router.put("/accounts/{account_id}")
 def update(account_id: int, body: AccountUpdate, db: Session = Depends(get_db), current_user=Depends(get_api_user)):
-    a = _account_or_404(account_id, current_user.id, db)
+    a = _account_or_404(account_id, current_user.tenant_id, db)
     for field, value in body.model_dump(exclude_none=True).items():
         setattr(a, field, value)
     db.commit()
@@ -68,6 +68,6 @@ def update(account_id: int, body: AccountUpdate, db: Session = Depends(get_db), 
 
 @router.delete("/accounts/{account_id}", status_code=204)
 def destroy(account_id: int, db: Session = Depends(get_db), current_user=Depends(get_api_user)):
-    a = _account_or_404(account_id, current_user.id, db)
+    a = _account_or_404(account_id, current_user.tenant_id, db)
     db.delete(a)
     db.commit()

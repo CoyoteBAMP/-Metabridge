@@ -1,0 +1,33 @@
+{% extends "layouts/auth.html" %}
+{% block title %}Recuperar contraseña{% endblock %}
+
+{% block card %}
+<h1 class="text-lg font-semibold text-slate-900 mb-1 tracking-tight">Recuperar contraseña</h1>
+
+{% if sent %}
+<div role="status" class="mt-4 px-4 py-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm">
+    Si hay una cuenta con ese correo, te enviamos un enlace para crear una contraseña nueva.
+    Revisa también la carpeta de spam. El enlace dura 1 hora.
+</div>
+{% else %}
+<p class="text-sm text-slate-500 mb-6">Escribe el correo de tu cuenta y te mandamos un enlace para crear una contraseña nueva.</p>
+
+{% include "auth/_errors.html" %}
+
+<form method="POST" action="/forgot-password" class="space-y-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div>
+        <label for="email" class="field-label">Email</label>
+        <input id="email" type="email" name="email" value="{{ old.get('email', '') }}" required autofocus
+               autocomplete="email" class="field-input">
+    </div>
+    <button type="submit" class="btn-primary w-full">Enviar enlace</button>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block after %}
+<p class="text-center text-sm text-slate-500 mt-6">
+    <a href="/login" class="text-indigo-600 hover:text-indigo-700 hover:underline font-medium">Volver a iniciar sesión</a>
+</p>
+{% endblock %}
